@@ -67,6 +67,7 @@ td.awb button{border:0;background:none;padding:0;min-height:36px;font-weight:600
 #login{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--soft);padding:20px}
 #login form{width:min(380px,100%);display:grid;gap:14px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:24px}
 #login h1{margin:0;font-size:24px}
+button.link{border:0;background:none;min-height:36px;padding:0;justify-self:start;text-decoration:underline;text-underline-offset:3px;color:inherit}
 #conta{display:flex;align-items:center;gap:8px;font-size:14px}#conta button{min-height:36px}
 .btnfile{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
 a.trk{white-space:nowrap;font-size:14px;color:inherit;text-underline-offset:3px}
@@ -141,7 +142,16 @@ dialog form{padding:20px;display:grid;gap:14px}
   <label>E-mail<input type="email" id="lgEmail" autocomplete="username" required></label>
   <label>Senha<input type="password" id="lgSenha" autocomplete="current-password" required></label>
   <button class="pri" type="submit" id="lgOk">Entrar</button>
+  <button type="button" class="link" id="lgEsqueci">Esqueci minha senha</button>
   <p id="lgSt" class="awbst" role="alert"></p>
+ </form>
+ <form id="novaForm" hidden>
+  <h1>Criar senha nova</h1>
+  <p class="note" id="novaEmail"></p>
+  <label>Senha nova (mínimo 8 caracteres)<input type="password" id="nvSenha" autocomplete="new-password" minlength="8" required></label>
+  <label>Repita a senha nova<input type="password" id="nvSenha2" autocomplete="new-password" minlength="8" required></label>
+  <button class="pri" type="submit" id="nvOk">Salvar senha e entrar</button>
+  <p id="nvSt" class="awbst" role="alert"></p>
  </form>
 </div>
 <header>
@@ -487,8 +497,27 @@ function supaStore(sb){
   async del(c,id){const {error}=await sb.from('registros').delete().eq('colecao',c).eq('id',id);if(error)throw falha(error);mapa[c].delete(id);emit(c)}};
 }
 async function entrarSupabase(cfg){
+ // link do e-mail de recuperação: lê o erro antes que o cliente limpe o endereço
+ const hashAuth=new URLSearchParams(location.hash.slice(1)),erroLink=hashAuth.get('error_code')||hashAuth.get('error');
  const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
  const tela=$('login'),st=$('lgSt');
+ let recuperando=hashAuth.get('type')==='recovery';
+ const limpaHash=()=>{if(/access_token|error|type=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#cargas')};
+ const pedeSenha=sess=>{recuperando=true;tela.hidden=false;$('loginForm').hidden=true;$('novaForm').hidden=false;$('novaEmail').textContent='Conta: '+(sess?.user?.email||'');$('nvSenha').focus()};
+ sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>pedeSenha(sess),0)});
+ $('novaForm').onsubmit=async e=>{e.preventDefault();const a=$('nvSenha').value,b=$('nvSenha2').value,ns=$('nvSt');
+  if(a!==b){ns.className='awbst bad';ns.textContent='As duas senhas não são iguais.';return}
+  $('nvOk').disabled=true;ns.className='awbst';ns.textContent='Salvando…';
+  const {data,error}=await sb.auth.updateUser({password:a});$('nvOk').disabled=false;
+  if(error){ns.className='awbst bad';ns.textContent=/same|different/i.test(error.message)?'A senha nova precisa ser diferente da antiga.':/weak|short|least/i.test(error.message)?'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.':'Não foi possível salvar: '+error.message;return}
+  recuperando=false;$('novaForm').hidden=true;$('loginForm').hidden=false;limpaHash();toast('Senha nova salva');
+  const {data:{session}}=await sb.auth.getSession();if(session)pronto(session)};
+ $('lgEsqueci').onclick=async()=>{const em=$('lgEmail').value.trim();
+  if(!em){st.className='awbst warn';st.textContent='Digite seu e-mail no campo acima e clique de novo em "Esqueci minha senha".';$('lgEmail').focus();return}
+  st.className='awbst';st.textContent='Enviando…';
+  const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});
+  st.className=error?'awbst bad':'awbst ok';
+  st.textContent=error?(/rate|seconds/i.test(error.message)?'Espere um minuto antes de pedir outro e-mail.':'Não foi possível enviar: '+error.message):'Se este e-mail estiver cadastrado, chega um link em alguns minutos (veja também o spam). O link vale por 1 hora e só pode ser usado uma vez.'};
  const pronto=async sess=>{
   const {data:ok,error}=await sb.rpc('tem_acesso');
   if(error||!ok){await sb.auth.signOut();tela.hidden=false;st.className='awbst bad';st.textContent=error?'Não foi possível verificar o acesso ('+error.message+'). Confira se o supabase-setup.sql foi rodado.':'Este e-mail não está na lista de acesso. Peça ao administrador para incluí-lo.';return}
@@ -502,6 +531,10 @@ async function entrarSupabase(cfg){
   if(error){st.className='awbst bad';st.textContent=/invalid/i.test(error.message)?'E-mail ou senha incorretos.':'Não foi possível entrar: '+error.message;return}
   st.textContent='';pronto(data.session)};
  const {data:{session}}=await sb.auth.getSession();
+ if(erroLink){limpaHash();tela.hidden=false;st.className='awbst bad';
+  st.textContent=/expired|otp/i.test(erroLink)?'O link do e-mail expirou ou já foi usado. Digite seu e-mail e clique em "Esqueci minha senha" para receber outro.':'O link do e-mail não funcionou ('+erroLink+'). Peça outro em "Esqueci minha senha".';return}
+ if(recuperando&&session){pedeSenha(session);return}
+ limpaHash();
  if(session)pronto(session);else tela.hidden=false;
 }
 
