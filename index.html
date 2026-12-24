@@ -65,10 +65,11 @@ td.awb button{border:0;background:none;padding:0;min-height:36px;font-weight:600
 .pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:13px;font-weight:600;background:var(--soft);white-space:nowrap}
 .flag{color:var(--warn);font-weight:700}
 #login{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--soft);padding:20px}
-#login form{width:min(380px,100%);display:grid;gap:14px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:24px}
+#login form,#login .loginbox{width:min(380px,100%);display:grid;gap:14px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:24px}
 #login h1{margin:0;font-size:24px}
 button.link{border:0;background:none;min-height:36px;padding:0;justify-self:start;text-decoration:underline;text-underline-offset:3px;color:inherit}
 #conta{display:flex;align-items:center;gap:8px;font-size:14px}#conta button{min-height:36px}
+.aclin{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.aclin button{min-height:36px}
 .btnfile{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
 a.trk{white-space:nowrap;font-size:14px;color:inherit;text-underline-offset:3px}
 .sefbox{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:16px;background:var(--soft)}
@@ -138,13 +139,23 @@ dialog form{padding:20px;display:grid;gap:14px}
 <div id="login" hidden>
  <form id="loginForm">
   <h1>Controle de cargas</h1>
-  <p class="note">Entre com o e-mail e a senha que o administrador cadastrou.</p>
+  <p class="note">Entre com seu e-mail e senha.</p>
   <label>E-mail<input type="email" id="lgEmail" autocomplete="username" required></label>
   <label>Senha<input type="password" id="lgSenha" autocomplete="current-password" required></label>
+  <label id="lgRep" hidden>Repita a senha<input type="password" id="lgSenha2" autocomplete="new-password"></label>
   <button class="pri" type="submit" id="lgOk">Entrar</button>
   <button type="button" class="link" id="lgEsqueci">Esqueci minha senha</button>
+  <button type="button" class="link" id="lgModo">Não tem login? Criar conta</button>
   <p id="lgSt" class="awbst" role="alert"></p>
  </form>
+ <div id="espera" hidden class="loginbox">
+  <h1>Aguardando liberação</h1>
+  <p>Sua conta <b id="esEmail"></b> foi criada. Falta alguém da equipe liberar o seu acesso no sistema (aba Equipe → Acesso ao sistema).</p>
+  <p class="note">Avise quem administra o sistema. Depois de liberado, clique em "Verificar de novo".</p>
+  <button class="pri" type="button" id="esDenovo">Verificar de novo</button>
+  <button type="button" id="esSair">Sair</button>
+  <p id="esSt" class="awbst" role="status"></p>
+ </div>
  <form id="novaForm" hidden>
   <h1>Criar senha nova</h1>
   <p class="note" id="novaEmail"></p>
@@ -312,6 +323,16 @@ dialog form{padding:20px;display:grid;gap:14px}
     <h2>Sites (aeroportos)</h2>
     <div class="chips" id="stLista"></div>
     <form class="row" id="stForm"><input id="stNome" placeholder="Ex.: REC" maxlength="4" aria-label="Novo site"><button class="pri" type="submit">Adicionar</button></form>
+   </div>
+   <div class="card" id="acCard" hidden>
+    <h2>Acesso ao sistema</h2>
+    <p class="note">Quem cria login no site só vê os dados depois de liberado aqui. Libere apenas quem você conhece.</p>
+    <h3 style="margin:8px 0 4px">Aguardando liberação</h3>
+    <div id="acPed"></div>
+    <h3 style="margin:16px 0 4px">Com acesso</h3>
+    <div id="acLib"></div>
+    <div class="row"><button type="button" id="acAtu">Atualizar lista</button></div>
+    <p id="acSt" class="awbst"></p>
    </div>
   </div>
  </section>
@@ -496,6 +517,23 @@ function supaStore(sb){
    emit(c)},
   async del(c,id){const {error}=await sb.from('registros').delete().eq('colecao',c).eq('id',id);if(error)throw falha(error);mapa[c].delete(id);emit(c)}};
 }
+async function carregaAcesso(){
+ const sb=S.sb;if(!sb)return;const st=$('acSt');st.className='awbst';st.textContent='';
+ const [p,l]=await Promise.all([sb.rpc('pedidos_acesso'),sb.rpc('lista_acesso')]);
+ if(p.error||l.error){st.className='awbst bad';st.textContent=/function|schema cache/i.test((p.error||l.error).message)?'Falta rodar o arquivo supabase-acesso.sql no Supabase.':'Não foi possível carregar: '+(p.error||l.error).message;$('acPed').innerHTML='';$('acLib').innerHTML='';return}
+ const quando=d=>d?br(String(d).slice(0,10)):'';
+ $('acPed').innerHTML=p.data.length?p.data.map(x=>'<div class="aclin"><span><b>'+esc(x.email)+'</b> <span class="note">criou em '+esc(quando(x.criado_em))+'</span></span><button class="pri" type="button" data-liberar="'+esc(x.email)+'">Liberar</button></div>').join(''):'<p class="note">Ninguém aguardando.</p>';
+ $('acLib').innerHTML=l.data.map(x=>'<div class="aclin"><span>'+esc(x.email)+(x.email===String(S.email||'').toLowerCase()?' <span class="note">(você)</span>':'')+'</span>'+(x.email===String(S.email||'').toLowerCase()?'':'<button type="button" data-remover="'+esc(x.email)+'">Tirar acesso</button>')+'</div>').join('');
+}
+$('acAtu')&&($('acAtu').onclick=carregaAcesso);
+document.addEventListener('click',async e=>{
+ const lb=e.target.closest('[data-liberar]'),rm=e.target.closest('[data-remover]');if(!(lb||rm)||!S.sb)return;
+ const em=(lb||rm).dataset.liberar||(lb||rm).dataset.remover;
+ if(rm&&!confirm('Tirar o acesso de '+em+'? A pessoa continua com login, mas deixa de ver os dados.'))return;
+ const {error}=await S.sb.rpc(lb?'liberar_acesso':'remover_acesso',{p_email:em});
+ if(error){$('acSt').className='awbst bad';$('acSt').textContent=error.message;return}
+ toast(lb?em+' liberado':'Acesso de '+em+' retirado');carregaAcesso();
+});
 async function entrarSupabase(cfg){
  // link do e-mail de recuperação: lê o erro antes que o cliente limpe o endereço
  const hashAuth=new URLSearchParams(location.hash.slice(1)),erroLink=hashAuth.get('error_code')||hashAuth.get('error');
@@ -520,15 +558,35 @@ async function entrarSupabase(cfg){
   st.textContent=error?(/rate|seconds/i.test(error.message)?'Espere um minuto antes de pedir outro e-mail.':'Não foi possível enviar: '+error.message):'Se este e-mail estiver cadastrado, chega um link em alguns minutos (veja também o spam). O link vale por 1 hora e só pode ser usado uma vez.'};
  const pronto=async sess=>{
   const {data:ok,error}=await sb.rpc('tem_acesso');
-  if(error||!ok){await sb.auth.signOut();tela.hidden=false;st.className='awbst bad';st.textContent=error?'Não foi possível verificar o acesso ('+error.message+'). Confira se o supabase-setup.sql foi rodado.':'Este e-mail não está na lista de acesso. Peça ao administrador para incluí-lo.';return}
-  tela.hidden=true;S.email=sess.user.email;$('conta').hidden=false;$('contaEmail').textContent=S.email;
+  if(error){await sb.auth.signOut();tela.hidden=false;st.className='awbst bad';st.textContent='Não foi possível verificar o acesso ('+error.message+'). Confira se o supabase-setup.sql foi rodado.';return}
+  if(!ok){tela.hidden=false;$('loginForm').hidden=true;$('espera').hidden=false;$('esEmail').textContent=sess.user.email;return}
+  $('espera').hidden=true;$('loginForm').hidden=false;
+  tela.hidden=true;S.sb=sb;$('acCard').hidden=false;carregaAcesso();S.email=sess.user.email;$('conta').hidden=false;$('contaEmail').textContent=S.email;
   iniciar(supaStore(sb));
  };
  $('sair').onclick=async()=>{await sb.auth.signOut();location.reload()};
+ $('esSair').onclick=$('sair').onclick;
+ $('esDenovo').onclick=async()=>{$('esSt').textContent='Verificando…';const {data:{session}}=await sb.auth.getSession();if(!session){location.reload();return}
+  const {data:ok}=await sb.rpc('tem_acesso');if(ok)pronto(session);else{$('esSt').className='awbst warn';$('esSt').textContent='Ainda não foi liberado.'}};
+ let criando=false;
+ const modo=c=>{criando=c;$('lgRep').hidden=!c;$('lgSenha2').required=c;$('lgOk').textContent=c?'Criar conta':'Entrar';$('lgModo').textContent=c?'Já tenho login: entrar':'Não tem login? Criar conta';$('lgEsqueci').hidden=c;
+  $('lgSenha').autocomplete=c?'new-password':'current-password';$('loginForm').querySelector('h1').textContent=c?'Criar conta':'Controle de cargas';
+  $('loginForm').querySelector('.note').textContent=c?'Use seu e-mail e uma senha de pelo menos 8 caracteres. Depois de criar, alguém da equipe precisa liberar o seu acesso.':'Entre com seu e-mail e senha.';st.textContent=''};
+ $('lgModo').onclick=()=>modo(!criando);
  $('loginForm').onsubmit=async e=>{e.preventDefault();$('lgOk').disabled=true;st.className='awbst';st.textContent='Entrando…';
+  if(criando){
+   const em=$('lgEmail').value.trim(),a=$('lgSenha').value;
+   if(a!==$('lgSenha2').value){$('lgOk').disabled=false;st.className='awbst bad';st.textContent='As duas senhas não são iguais.';return}
+   if(a.length<8){$('lgOk').disabled=false;st.className='awbst bad';st.textContent='A senha precisa ter pelo menos 8 caracteres.';return}
+   st.textContent='Criando…';
+   const {data,error}=await sb.auth.signUp({email:em,password:a,options:{emailRedirectTo:location.origin+location.pathname}});
+   $('lgOk').disabled=false;
+   if(error){st.className='awbst bad';st.textContent=/registered|exists/i.test(error.message)?'Este e-mail já tem login. Clique em "Já tenho login: entrar" ou em "Esqueci minha senha".':/rate|seconds/i.test(error.message)?'Muitas tentativas: espere um minuto.':/signups? not allowed|disabled/i.test(error.message)?'O cadastro está desligado no Supabase. Peça ao administrador para ligar.':'Não foi possível criar: '+error.message;return}
+   if(!data.session){st.className='awbst ok';st.textContent='Conta criada. Abra o e-mail de confirmação que enviamos (veja o spam) e clique no link. Depois entre aqui.';modo(false);return}
+   st.textContent='';modo(false);pronto(data.session);return}
   const {data,error}=await sb.auth.signInWithPassword({email:$('lgEmail').value.trim(),password:$('lgSenha').value});
   $('lgOk').disabled=false;
-  if(error){st.className='awbst bad';st.textContent=/invalid/i.test(error.message)?'E-mail ou senha incorretos.':'Não foi possível entrar: '+error.message;return}
+  if(error){st.className='awbst bad';st.textContent=/not confirmed/i.test(error.message)?'Falta confirmar o e-mail: abra o link que chegou na sua caixa (veja o spam).':/invalid/i.test(error.message)?'E-mail ou senha incorretos.':'Não foi possível entrar: '+error.message;return}
   st.textContent='';pronto(data.session)};
  const {data:{session}}=await sb.auth.getSession();
  if(erroLink){limpaHash();tela.hidden=false;st.className='awbst bad';

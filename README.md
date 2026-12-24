@@ -12,6 +12,7 @@ por companhia e importação/exportação no formato da LISTAGEM DSB.
 | `config.js` | Endereço e chave pública do banco Supabase |
 | `supabase.js` | Biblioteca do Supabase (vai junto para o site não depender de link externo) |
 | `supabase-setup.sql` | Cria a tabela e as regras de acesso no Supabase |
+| `supabase-acesso.sql` | Pedidos de acesso: quem cria login espera alguém liberar |
 
 > **Nunca** suba para este repositório planilhas, backups `.json`, o certificado A1,
 > a senha do banco ou a chave `service_role` / `secret`. O repositório é público; os dados ficam só no Supabase.
@@ -31,9 +32,10 @@ por companhia e importação/exportação no formato da LISTAGEM DSB.
 4. **Run** → deve aparecer "Success".
 
 ### 3. Logins da equipe
-1. **Authentication → Users → Add user → Create new user**.
-2. Mesmo e-mail que está na lista do passo 2, uma senha, e marque **Auto Confirm User**.
-3. **Authentication → Sign In / Providers**: desligue **Allow new users to sign up**.
+1. **SQL Editor → New query**: cole o `supabase-acesso.sql` e clique em **Run**.
+2. **Authentication → Sign In / Providers → Email**: deixe **Allow new users to sign up** ligado e desligue **Confirm email** (o Supabase grátis manda poucos e-mails por hora).
+3. Cada pessoa abre o site → **Não tem login? Criar conta** → e-mail e senha.
+4. Ela vê **Aguardando liberação**. Quem já tem acesso abre **Equipe → Acesso ao sistema** e clica em **Liberar**.
 
 ### 4. Ligar o site ao banco
 1. **Project Settings → API** (ou **API Keys**).
@@ -53,10 +55,9 @@ por companhia e importação/exportação no formato da LISTAGEM DSB.
 ---
 
 ## No dia a dia
-- **Incluir alguém:** crie o login (passo 3) e rode no SQL Editor:
-  `insert into public.equipe_acesso (email) values ('pessoa@empresa.com');`
-- **Tirar alguém:** `delete from public.equipe_acesso where email = 'pessoa@empresa.com';`
-  e apague o usuário em **Authentication → Users**.
+- **Incluir alguém:** a pessoa cria a conta no site e alguém da equipe clica em **Liberar** em **Equipe → Acesso ao sistema**.
+- **Tirar alguém:** **Equipe → Acesso ao sistema → Tirar acesso**. Para apagar o login também: **Authentication → Users**.
+- Só libere quem você conhece: qualquer pessoa com o link pode criar uma conta e aparecer na lista de espera.
 - **Trocar senha:** **Authentication → Users** → no usuário, **Send password recovery** ou defina uma nova.
 - **Backup:** de vez em quando, **Baixar backup (.json)** e guarde fora do GitHub (ex.: pasta da empresa).
 
