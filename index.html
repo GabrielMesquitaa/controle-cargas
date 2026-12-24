@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de cargas</title>
+<meta name="claude:search" content="Sistema de controle de cargas aéreas no formato da LISTAGEM DSB: cargas novas, retidas SEFAZ, desembarques parciais, dados SEFAZ com data de selagem e folhas de impressão por companhia (LATAM, Azul, GOL e Braspress), separado por parceiro (BRIX, CCA). Lança AWBs por leitor de código de barras, valida dígito verificador e chave NF-e, guarda histórico e importa e exporta a planilha Excel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mut:light-dark(#5a6b80,#93a6bd);
+--sky:#4fb3e8;--band:light-dark(#4fb3e8,#13324f);--bandink:light-dark(#10223a,#e6eef7);
+--acc:#ff7a1a;--line:light-dark(#dfe6ee,#22374f);--soft:light-dark(#f2f7fb,#102238);
+--ok:light-dark(#1f7a3e,#5fd08a);--bad:light-dark(#c0392b,#ff8a7a);--warn:light-dark(#9a5b00,#ffb766)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(28px,5vw,40px)}h2{font-size:22px}h3{font-size:18px;margin:22px 0 8px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.acc{background:var(--acc);color:#10223a;border-color:var(--acc);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+input,select,textarea{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
+input[readonly]{background:var(--soft)}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+label>input,label>select,label>textarea{color:var(--ink)}
+.wrap{max-width:1400px;margin:0 auto;padding:0 16px}
+header{background:var(--band);color:var(--bandink);padding:20px 0 0}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
+.top p{margin:6px 0 0;font-size:15px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.ctl label{color:inherit}
+.ctl input,.ctl select{background:light-dark(#ffffffcc,#0b1726)}
+.stats{display:flex;flex-wrap:wrap;gap:1px;margin-top:14px;background:light-dark(#10223a22,#ffffff18)}
+.stats div{flex:1 1 120px;background:var(--band);padding:10px 4px 14px}
+.stats b{display:block;font-family:Outfit,Inter,sans-serif;font-size:30px;line-height:1.1}
+.stats span{font-size:14px}
+.stats .hot b{color:light-dark(#b33f00,var(--acc))}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:8px}
+nav a{flex:none;padding:12px 14px;color:inherit;text-decoration:none;border-radius:10px 10px 0 0;font-weight:500}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+main{padding:20px 0 60px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:14px}
+.bar>*{flex:1 1 150px}
+.bar .grow{flex:3 1 260px}
+.bar button{flex:0 0 auto}
+.scan{display:flex;gap:8px;align-items:stretch;padding:14px;background:var(--soft);border-radius:14px;margin-bottom:16px;flex-wrap:wrap}
+.scan input{flex:1 1 220px;font-size:20px;letter-spacing:.04em}
+.scan .hint{flex:1 1 100%;font-size:14px;color:var(--mut);margin:0}
+.awbst{font-size:14px;font-weight:600;margin:0}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--mut);padding:8px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.t{font-variant-numeric:tabular-nums;white-space:nowrap}
+td select{min-height:36px;padding:2px 6px;width:auto}
+tr.done td{color:var(--mut)}
+tr.done td.awb{text-decoration:line-through}
+td.awb button{border:0;background:none;padding:0;min-height:36px;font-weight:600;font-variant-numeric:tabular-nums;text-decoration:underline;text-underline-offset:3px;color:inherit;white-space:nowrap}
+.chk{width:22px;height:22px;min-height:0}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:13px;font-weight:600;background:var(--soft);white-space:nowrap}
+.flag{color:var(--warn);font-weight:700}
+#login{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--soft);padding:20px}
+#login form{width:min(380px,100%);display:grid;gap:14px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:24px}
+#login h1{margin:0;font-size:24px}
+#conta{display:flex;align-items:center;gap:8px;font-size:14px}#conta button{min-height:36px}
+.btnfile{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+a.trk{white-space:nowrap;font-size:14px;color:inherit;text-underline-offset:3px}
+.sefbox{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:16px;background:var(--soft)}
+.sefbox summary{cursor:pointer;min-height:32px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sefbox ol{margin:10px 0;padding-left:22px;display:grid;gap:12px}
+.sefbox .chips a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;background:var(--acc);color:#10223a;font-weight:600;text-decoration:none}
+.sefbox .chips a.feito{background:var(--bg);border:1px solid var(--line);color:var(--mut)}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+.note{font-size:14px;color:var(--mut)}
+.banner{padding:10px 14px;border-radius:10px;background:light-dark(#fff3e6,#3a2208);margin:0 0 14px;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;align-content:start}
+.card p{margin:0}
+.card.imp{grid-column:1/-1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border-radius:99px;background:var(--soft)}
+.chips button{min-height:32px;padding:0 10px;border:0;background:none}
+#imSum span{padding:4px 12px;font-weight:600}
+.nv{background:light-dark(#d8f3dc,#1d3b26)!important}.at{background:light-dark(#d9eef9,#163246)!important}.ig{background:light-dark(#fde2cf,#4a2a14)!important}
+.imt{max-height:360px;overflow:auto;margin:4px 0 8px}.imt table{font-size:13px}.imt td,.imt th{padding:4px 8px;white-space:nowrap}
+.imt tr.ign td{color:var(--mut);text-decoration:line-through}.imt tr.ign td:nth-child(-n+2){text-decoration:none}
+.imt td:nth-child(2){white-space:normal;min-width:220px}
+.chkl{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+.chkl input{width:20px;height:20px;min-height:0;flex:none;margin:0}
+.parc{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:14px 0 0}
+.parc b{font-weight:500;margin-right:4px}
+.parc button{min-height:40px;padding:0 18px;border-radius:99px;border:1px solid light-dark(#10223a33,#ffffff40);background:transparent;color:inherit;font-weight:600}
+.parc button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0d00}
+.parc small{opacity:.75;font-weight:400;margin-left:6px}
+dialog{border:0;border-radius:16px;padding:0;width:min(760px,96vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0b172699}
+dialog form{padding:20px;display:grid;gap:14px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.g .w{grid-column:1/-1}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.row .sp{margin-right:auto}
+.hist{max-height:160px;overflow:auto;font-size:14px;border-top:1px solid var(--line);padding-top:8px}
+.hist div{padding:3px 0;color:var(--mut)}.hist b{color:var(--ink);font-weight:500}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;z-index:9}
+#toast.on{opacity:1}
+.scroll{overflow-x:auto}
+/* folha de impressão */
+.folha{border:1px solid var(--line);border-radius:12px;padding:18px;background:#fff;color:#111}
+.folha h2{font-size:20px;color:#111}.folha h3{color:#111}
+.folha table{font-size:13px;color:#111}
+.folha th{color:#111;border:1px solid #999;background:#e8f1f8;padding:4px 6px}
+.folha td{border:1px solid #bbb;padding:3px 6px;height:24px}
+.folha .vazio{color:#777;font-size:13px;margin:0}
+@media print{
+ body{background:#fff;color:#000}
+ header,#aviso,.noprint,section:not(#v-impressao),#toast{display:none!important}
+ #v-impressao{display:block!important}
+ main{padding:0}.wrap{max-width:none;padding:0}
+ .folha{border:0;padding:0}
+ .folha h3{break-after:avoid}
+ @page{size:A4 portrait;margin:10mm}
+}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:700px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mut);font-size:13px}.stack td:empty{display:none}.stack td.n{text-align:start}}
+[hidden]{display:none!important}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').tHead?.rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+</head>
+<body>
+<div id="login" hidden>
+ <form id="loginForm">
+  <h1>Controle de cargas</h1>
+  <p class="note">Entre com o e-mail e a senha que o administrador cadastrou.</p>
+  <label>E-mail<input type="email" id="lgEmail" autocomplete="username" required></label>
+  <label>Senha<input type="password" id="lgSenha" autocomplete="current-password" required></label>
+  <button class="pri" type="submit" id="lgOk">Entrar</button>
+  <p id="lgSt" class="awbst" role="alert"></p>
+ </form>
+</div>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div><h1>Controle de cargas</h1><p id="modo">Conectando…</p></div>
+   <div class="ctl">
+    <label>Data pré-alerta<input type="date" id="fDia"></label>
+    <label>Período<select id="fPer"><option value="tudo">Todas as datas</option><option value="dia">Só a data escolhida</option></select></label>
+    <label>Quem está usando<select id="eu"></select></label>
+    <div id="conta" hidden><span id="contaEmail"></span><button type="button" id="sair">Sair</button></div>
+   </div>
+  </div>
+  <div class="parc" id="parcBar" role="group" aria-label="Parceiro"></div>
+  <div class="stats" id="stats"></div>
+  <nav id="tabs">
+   <a href="#cargas">Geral novas</a><a href="#retidas">Retidas SEFAZ</a><a href="#parciais">Parciais</a><a href="#sefaz">Dados SEFAZ</a><a href="#impressao">Impressão</a><a href="#dados">Importar / exportar</a><a href="#equipe">Equipe</a>
+  </nav>
+ </div>
+</header>
+
+<main class="wrap">
+ <div id="aviso" class="banner" hidden></div>
+
+ <section id="v-cargas">
+  <form class="scan" id="scanForm">
+   <input id="scanAwb" inputmode="numeric" autocomplete="off" placeholder="Bipe ou digite o AWB e tecle Enter" aria-label="AWB">
+   <button class="acc" type="submit">Abrir AWB</button>
+   <p class="hint"><span id="scanSt" class="awbst"></span> Leitor de código de barras USB ou Bluetooth funciona aqui: ele digita o número e aperta Enter sozinho.</p>
+  </form>
+  <div class="bar">
+   <label class="grow">Buscar<input id="fBusca" placeholder="AWB, final do AWB, status, site…"></label>
+   <label>Cia<select id="fCia"></select></label>
+   <label>Site<select id="fSite"></select></label>
+   <label>Mostrar<select id="fSit"><option value="">Todas</option><option value="pend">Pendentes (não baixadas)</option><option value="baix">Baixadas</option><option value="rt">Doca RT</option><option value="conf">A conferir</option></select></label>
+  </div>
+  <div class="scroll"><table class="stack" id="tCargas">
+   <thead><tr><th>Parceiro</th><th>Cia</th><th>Loja</th><th>Doca</th><th>AWB</th><th>Vls</th><th>Peso (kg)</th><th>Site</th><th>Status</th><th>Anotações ADM</th><th>Pré-alerta</th><th>Final</th><th>Baixada</th><th>Rastreio</th></tr></thead>
+   <tbody></tbody>
+  </table></div>
+  <p class="note">Clique no AWB para editar tudo e ver o histórico. "Baixada" é o site riscado na folha impressa.</p>
+ </section>
+
+ <section id="v-retidas" hidden>
+  <details class="sefbox" id="sefBox">
+   <summary><b>Consultar data de selagem na SEFAZ-AM</b> <span class="note" id="sefResumo"></span></summary>
+   <ol>
+    <li><b>Copie um lote</b> de até 10 chaves e cole no campo "Chave NF-e" do site da SEFAZ, que abre junto. Lá, marque o "não sou um robô" e clique em Consultar.
+     <div class="row" style="justify-content:flex-start;margin-top:8px"><label class="chkl"><input type="checkbox" id="sefSo" checked> Só retidas em aberto e ainda sem data de selagem</label></div>
+     <div class="chips" id="sefLotes" style="margin-top:8px"></div></li>
+    <li><b>No resultado da SEFAZ</b>, selecione a tabela inteira com o mouse (do cabeçalho até a última linha) e copie (Ctrl+C).</li>
+    <li><b>Cole aqui</b>. O sistema grava nos Dados SEFAZ e a data de selagem aparece sozinha nas retidas.
+     <textarea id="sefCola" rows="3" placeholder="Cole aqui o resultado copiado do site da SEFAZ" style="margin-top:8px"></textarea>
+     <p id="sefSt" class="awbst"></p></li>
+   </ol>
+   <p class="note">O site da SEFAZ exige o captcha a cada consulta, por isso esta parte não pode ser automática. Retidas sem chave de 44 dígitos não entram nos lotes.</p>
+  </details>
+  <div class="bar">
+   <label class="grow">Buscar<input id="rBusca" placeholder="AWB, NF, MD, destinatário, chave…"></label>
+   <label>Cia<select id="rCia"></select></label>
+   <label>Situação<select id="rSit"></select></label>
+   <button class="acc" type="button" id="novaRet">Nova retida</button>
+  </div>
+  <div class="scroll"><table class="stack" id="tRet">
+   <thead><tr><th>Parceiro</th><th>Cia</th><th>Loja</th><th>Doca</th><th>AWB</th><th>MD</th><th>NF</th><th>Destinatário</th><th>Observações</th><th>Data selagem</th><th>Chave NF</th><th>Obs internas</th><th>Rastreio</th></tr></thead>
+   <tbody></tbody>
+  </table></div>
+  <p class="note">A data de selagem vem sozinha da aba Dados SEFAZ, pelo número da NF (e pelo CNPJ do emitente quando há chave). Ao marcar Doca = RT numa carga, ela entra aqui.</p>
+ </section>
+
+ <section id="v-parciais" hidden>
+  <div class="bar">
+   <label class="grow">Buscar<input id="pBusca" placeholder="AWB, NF, MD, destinatário, atualização…"></label>
+   <label>Cia<select id="pCia"></select></label>
+   <button class="acc" type="button" id="novaParc">Nova parcial</button>
+  </div>
+  <div class="scroll"><table class="stack" id="tParc">
+   <thead><tr><th>Parceiro</th><th>Cia</th><th>Loja</th><th>Doca</th><th>AWB</th><th>MD</th><th>NF</th><th>Destinatário</th><th>Atualização</th><th>Anotações ADM</th><th>Pré-alerta</th><th>Rastreio</th></tr></thead>
+   <tbody></tbody>
+  </table></div>
+  <p class="note">Desembarque parcial ou sem desembarque (S/D). Ex.: PARCIAL 1/2, CARGA NA BASE.</p>
+ </section>
+
+ <section id="v-sefaz" hidden>
+  <div class="bar">
+   <label class="grow">Buscar<input id="sBusca" placeholder="NF, fornecedor, CNPJ, destinatário, selo…"></label>
+   <button type="button" id="novoSef">Novo registro</button>
+  </div>
+  <div class="scroll"><table class="stack" id="tSef">
+   <thead><tr><th>Nota fiscal</th><th>Fornecedor</th><th>CNPJ</th><th>Destinatário</th><th>Inscrição</th><th>Emissão</th><th>Tipo</th><th>Apresentação</th><th>Data selagem</th><th>Envio Suframa</th><th>Nr selo</th><th>Retida</th></tr></thead>
+   <tbody></tbody>
+  </table></div>
+  <p class="note">Cole ou importe aqui o relatório da SEFAZ, como na aba DADOS SEFAZ da planilha. Esta lista não depende de parceiro.</p>
+ </section>
+
+ <section id="v-impressao" hidden>
+  <div class="bar noprint">
+   <label>Companhia<select id="iCia"><option value="LATAM">LATAM</option><option value="AZUL">Azul Cargo</option><option value="GOL">GOLLOG, Braspress e outras</option><option value="">Todas</option></select></label>
+   <label class="chkl" style="flex:0 1 auto"><input type="checkbox" id="iPend" checked> Só cargas não baixadas</label>
+   <label class="chkl" style="flex:0 1 auto"><input type="checkbox" id="iAbertas" checked> Só retidas em aberto</label>
+   <button type="button" id="iXlsx">Baixar Excel para imprimir</button>
+   <button class="pri" type="button" id="iPrint">Imprimir</button>
+  </div>
+  <p class="note noprint">Mesma folha das abas AREA DE IMPRESSÃO: cargas novas, retidas SEFAZ e desembarque parcial da companhia escolhida, filtrado pelo parceiro selecionado no topo. Se o botão Imprimir não abrir nada aqui dentro, use o Excel para imprimir.</p>
+  <div class="folha" id="folha"></div>
+ </section>
+
+ <section id="v-dados" hidden>
+  <div class="cards">
+   <div class="card">
+    <h2>Exportar</h2>
+    <p class="note">Sai em Excel (.xlsx) no mesmo formato da LISTAGEM DSB: AWB, NF, MD e chave como texto, datas legíveis, cabeçalho fixo e filtro. Respeita o parceiro selecionado no topo.</p>
+    <label>O que exportar<select id="exQual">
+     <option value="tudo">Planilha completa (todas as abas)</option>
+     <option value="c">Geral novas</option>
+     <option value="r">Retidas</option>
+     <option value="p">Parciais</option>
+     <option value="s">Dados SEFAZ</option>
+    </select></label>
+    <div class="row"><button type="button" id="exCopiar">Copiar</button><button type="button" id="exCsv">Baixar CSV</button><button class="pri" type="button" id="exBaixar">Baixar Excel</button></div>
+    <h2 style="margin-top:18px">Backup completo</h2>
+    <p class="note">Guarda tudo, inclusive histórico, situação das retidas, equipe, sites e parceiros. Use para mudar o sistema de lugar (do Claude para o site próprio) ou como cópia de segurança. Restaurar junta com o que já existe: registros com o mesmo código são substituídos.</p>
+    <div class="row"><label class="btnfile">Restaurar backup<input type="file" id="bkArq" accept=".json" hidden></label><button type="button" id="bkBaixar">Baixar backup (.json)</button></div>
+    <p id="bkSt" class="awbst"></p>
+   </div>
+   <div class="card imp">
+    <h2>Importar</h2>
+    <p class="note">Escolha a planilha (.xlsx ou .csv) ou cole do Excel. O sistema lê todas as abas, reconhece cada uma (Geral novas, Retidas, Parciais, Dados SEFAZ), identifica o parceiro, separa o que é novo, o que muda e o que já está igual, e deixa de fora linhas vazias, repetidas e AWB estragado.</p>
+    <label>Arquivo<input type="file" id="imArq" accept=".xlsx,.csv,.txt,.tsv"></label>
+    <label>Ou cole aqui<textarea id="imTxt" rows="4" placeholder="Copie as linhas no Excel (com o cabeçalho) e cole aqui"></textarea></label>
+    <div class="row" style="justify-content:flex-start">
+     <label class="chkl"><input type="checkbox" id="imImpr"> Ler também as abas de impressão e cópias</label>
+     <label class="chkl"><input type="checkbox" id="imIgn"> Mostrar linhas deixadas de fora</label>
+    </div>
+    <div id="imRes" hidden>
+     <div class="chips" id="imSum"></div>
+     <p id="imPrev" class="note"></p>
+     <div id="imTabs"></div>
+    </div>
+    <div class="row"><button type="button" id="imLimpa">Limpar</button><button class="pri" type="button" id="imOk" disabled>Importar</button></div>
+   </div>
+  </div>
+ </section>
+
+ <section id="v-equipe" hidden>
+  <div class="cards">
+   <div class="card">
+    <h2>Funcionários</h2>
+    <div class="chips" id="eqLista"></div>
+    <form class="row" id="eqForm"><input id="eqNome" placeholder="Nome" aria-label="Novo funcionário"><button class="pri" type="submit">Adicionar</button></form>
+   </div>
+   <div class="card">
+    <h2>Parceiros</h2>
+    <div class="chips" id="pcLista"></div>
+    <form class="row" id="pcForm"><input id="pcNome" placeholder="Ex.: CCA" aria-label="Novo parceiro"><button class="pri" type="submit">Adicionar</button></form>
+   </div>
+   <div class="card">
+    <h2>Sites (aeroportos)</h2>
+    <div class="chips" id="stLista"></div>
+    <form class="row" id="stForm"><input id="stNome" placeholder="Ex.: REC" maxlength="4" aria-label="Novo site"><button class="pri" type="submit">Adicionar</button></form>
+   </div>
+  </div>
+ </section>
+</main>
+
+<dialog id="dlg"><form id="fCarga" method="dialog">
+ <h2 id="dTit">AWB</h2>
+ <div class="g">
+  <label>Parceiro<select id="cParc"></select></label>
+  <label>Cia<input id="cCia" list="dlCias"></label>
+  <label>Loja<select id="cLoja"><option value=""></option><option>X</option><option>-</option></select></label>
+  <label>Doca<select id="cDoca"><option value=""></option><option>X</option><option value="RT">RT (retido SEFAZ)</option><option>-</option></select></label>
+  <label>AWB<input id="cAwb" required></label>
+  <label>Vls<input id="cVols" inputmode="numeric"></label>
+  <label>Peso (kg)<input id="cPeso" inputmode="decimal" placeholder="ex.: 135,84"></label>
+  <label>Site<input id="cSite" list="dlSites" maxlength="12"></label>
+  <label>Data pré-alerta<input id="cData" type="date"></label>
+  <label>Funcionário<select id="cFunc"></select></label>
+  <label>Responsável<select id="cResp"></select></label>
+ </div>
+ <p id="cAwbSt" class="awbst"></p>
+ <p id="cTrack" class="note" style="margin:0"></p>
+ <label>Status<input id="cStatus"></label>
+ <label>Anotações ADM<input id="cAnot"></label>
+ <label>Observação de conferência<input id="cConf"></label>
+ <label class="chkl"><input type="checkbox" id="cBaix"> Site baixado (riscado)</label>
+ <div class="hist" id="cHist"></div>
+ <div class="row"><button type="button" id="cDel" class="sp">Excluir</button><button type="button" id="cCanc">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
+</form></dialog>
+
+<dialog id="dlgR"><form id="fRet" method="dialog">
+ <h2 id="rTit">Retida SEFAZ</h2>
+ <div class="g">
+  <label>Parceiro<select id="rParc"></select></label>
+  <label>Cia<input id="rCia2" list="dlCias"></label>
+  <label>Loja<select id="rLoja"><option value=""></option><option>X</option><option>-</option></select></label>
+  <label>Doca<select id="rDoca"><option value=""></option><option>X</option><option>RT</option><option>-</option></select></label>
+  <label>AWB<input id="rAwb" required></label>
+  <label>MD<input id="rMd"></label>
+  <label>NF<input id="rNf"></label>
+  <label>Situação<select id="rSitu"></select></label>
+  <label>Desde<input id="rData" type="date"></label>
+  <label>Data selagem (SEFAZ)<input id="rSel" readonly></label>
+ </div>
+ <label>Destinatário<input id="rDest"></label>
+ <label>Observações<input id="rObs"></label>
+ <label>Chave da nota fiscal (44 dígitos)<input id="rChave" inputmode="numeric" autocomplete="off" placeholder="Bipe o código de barras da DANFE ou digite"></label>
+ <p id="rChaveSt" class="awbst"></p>
+ <label>Obs internas<input id="rObsInt"></label>
+ <div class="hist" id="rHist"></div>
+ <div class="row"><button type="button" id="rDel" class="sp">Excluir</button><button type="button" id="rCanc">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
+</form></dialog>
+
+<dialog id="dlgG"><form id="fG" method="dialog">
+ <h2 id="gTit"></h2>
+ <div class="g" id="gCampos"></div>
+ <p id="gSt" class="awbst"></p>
+ <div class="hist" id="gHist"></div>
+ <div class="row"><button type="button" id="gDel" class="sp">Excluir</button><button type="button" id="gCanc">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
+</form></dialog>
+
+<datalist id="dlSites"></datalist>
+<datalist id="dlCias"><option value="LATAM"><option value="AZUL"><option value="GOLLOG"><option value="BRASPRESS"><option value="JEM"></datalist>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SITUACOES=['Retida','NF rejeitada','Devolvida','Não retirar da cia','Liberada','Retirado'];
+const FECHADAS=['Liberada','Retirado','Devolvida'];
+const EQUIPE0=['Lucas','Junior','Darmison','Ozias','Geovan'];
+const SITES0=['MAO','GRU','CGH','BSB','GIG','VCP','CWB','REC','FLN','POA','CNF','VIX','JPA','QTB','LDB'];
+const PARC0=['BRIX','CCA'];
+const pad=n=>String(n).padStart(2,'0');
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const agora=()=>{const d=new Date();return hoje()+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+const br=d=>{d=String(d||'');if(!/^\d{4}-\d\d-\d\d/.test(d))return d;return d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4)+(d.length>=16?' '+d.slice(11,16):'')};
+const num=v=>{if(v==null||v==='')return null;if(typeof v==='number')return v;let s=String(v).trim().replace(/\s/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=Number(s);return isFinite(n)?n:null};
+const fmt=(n,d=0)=>n==null?'':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:2});
+// Peso: vírgula só para as gramas e sem ponto de milhar (1668 kg = "1668"; 1 kg e 668 g = "1,668")
+const kg=n=>n==null||n===''?'':Number(n).toLocaleString('pt-BR',{useGrouping:false,maximumFractionDigits:3});
+const safeId=s=>String(s).replace(/[^A-Za-z0-9_\-~:@+]/g,'x').slice(0,180);
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const dig=s=>String(s||'').replace(/\D/g,'');
+const nfKey=s=>{const d=dig(s);return d?String(BigInt(d)):''};
+
+// Dígito verificador do AWB aéreo: 8 dígitos de série, os 7 primeiros mod 7 = último
+function awbCheck(a,cia){
+ const d=String(a||'').replace(/[\s-]/g,'');
+ if(!d)return{st:'',msg:''};
+ if(/\?/.test(d))return{st:'warn',msg:'AWB incompleto: falta conferir dígitos'};
+ const aereo=!cia||/latam|azul|gol/i.test(cia)||!!CIAS[d.slice(0,3)];
+ if(!/^\d{11}$/.test(d))return aereo&&d.length>=9?{st:'bad',msg:'AWB aéreo precisa ter 11 dígitos'}:{st:'ok',msg:'Número de conhecimento ('+(cia||'outra transportadora')+')'};
+ const s=d.slice(3),esp=+s.slice(0,7)%7;
+ return +s[7]===esp?{st:'ok',msg:'Dígito verificador confere'}:{st:'bad',msg:'Dígito verificador não confere (esperado '+esp+'): AWB digitado errado?'};
+}
+const limpaAwb=a=>String(a||'').replace(/[\s-]/g,'').replace(/^'/,'');
+const CIAS={'957':{n:'LATAM',s:'LATAM Cargo',u:'https://www.latamcargo.com/en/trackshipment'},'045':{n:'LATAM',s:'LATAM Cargo',u:'https://www.latamcargo.com/en/trackshipment'},'577':{n:'AZUL',s:'Azul Logística',u:'https://www.azullogistica.com.br/Rastreio/Rastrear'},'127':{n:'GOLLOG',s:'GOLLOG',u:'https://servicos.gollog.com.br/app/site/tracking'}};
+const ciaDe=a=>CIAS[limpaAwb(a).slice(0,3)]||null;
+// Rastreio: a LATAM aceita o AWB no endereço e já abre o resultado; Azul e GOLLOG não, então o AWB é copiado para colar lá
+function rastreio(awb,cia,intl){
+ const a=limpaAwb(awb),c=ciaDe(a)||(/azul/i.test(cia)?CIAS['577']:/gol/i.test(cia)?CIAS['127']:/latam/i.test(cia)?CIAS['957']:null);
+ if(!c||!/^\d{11}$/.test(a))return null;
+ if(c.n==='LATAM')return{u:'https://www.latamcargo.com/pt/trackshipment?docNumber='+a.slice(3)+'&docPrefix='+a.slice(0,3)+'&soType='+(intl?'MAWB':'SO'),s:c.s,direto:true};
+ return{u:c.u,s:c.s,direto:false};
+}
+const linkR=(awb,cia)=>{const r=rastreio(awb,cia);return r?'<a class="trk" href="'+esc(r.u)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" title="'+(r.direto?'Abrir o rastreio na '+esc(r.s):'Abrir o site da '+esc(r.s)+' (o AWB é copiado: cole no campo de lá)')+'"'+(r.direto?'':' data-copy="'+esc(awbFmt(awb))+'"')+'>'+(r.direto?'Rastrear':'Copiar e abrir')+' ↗</a>':''};
+const awbFmt=a=>{a=limpaAwb(a);return a.length===11?a.slice(0,3)+'-'+a.slice(3):a};
+const finalAwb=a=>String(a||'').slice(10,12); // igual à fórmula =MID(AWB;11;2) da planilha
+const grupoCia=c=>{c=norm(c);return c.includes('latam')?'LATAM':c.includes('azul')?'AZUL':'GOL'};
+// Chave NF-e: 44 dígitos, último = DV módulo 11 (pesos 2..9 da direita para a esquerda)
+function chaveCheck(c,nf){
+ const d=dig(c);
+ if(!d)return{st:'',msg:''};
+ if(d.length!==44)return{st:'bad',msg:'A chave tem '+d.length+' dígitos; precisa ter 44'};
+ let s=0,w=2;for(let i=42;i>=0;i--){s+=+d[i]*w;w=w===9?2:w+1}
+ const r=s%11,dv=r<2?0:11-r;
+ if(dv!==+d[43])return{st:'bad',msg:'Dígito verificador da chave não confere: chave digitada errada?'};
+ const nNF=String(+d.slice(25,34)),mod=d.slice(20,22);
+ const info='Chave válida · modelo '+mod+' · NF '+nNF+' · emitente CNPJ '+d.slice(6,20).replace(/^(\d\d)(\d{3})(\d{3})(\d{4})(\d\d)$/,'$1.$2.$3/$4-$5')+' · emitida '+d.slice(4,6)+'/20'+d.slice(2,4);
+ const nfL=dig(nf);
+ if(nfL&&String(+nfL)!==nNF)return{st:'warn',msg:info+'. Atenção: a NF na chave ('+nNF+') é diferente do campo NF ('+nf+')'};
+ return{st:'ok',msg:info};
+}
+// situação a partir do texto de observação da planilha
+function situDe(t){const n=norm(t);if(!n)return'';if(/liberad|lib sefaz/.test(n))return'Liberada';if(/devolvid/.test(n))return'Devolvida';if(/rejeitad/.test(n))return'NF rejeitada';if(/nao retirar/.test(n))return'Não retirar da cia';if(/retirad/.test(n))return'Retirado';return''}
+
+/* ---------- armazenamento ---------- */
+const LS='controle-cargas-v1';
+function localStore(){
+ let data={};try{data=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
+ const subs={};
+ const save=()=>{try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){toast('Não foi possível salvar neste navegador')}};
+ const emit=c=>(subs[c]||[]).forEach(f=>f(Object.entries(data[c]||{}).map(([id,v])=>({...v,id})),{fromCache:false}));
+ return{mode:'local',
+  sub(c,f){(subs[c]=subs[c]||[]).push(f);setTimeout(()=>emit(c),0)},
+  async put(c,id,v){(data[c]=data[c]||{})[id]=v;save();emit(c)},
+  async del(c,id){if(data[c])delete data[c][id];save();emit(c)}};
+}
+function dbStore(db){
+ return{mode:'db',
+  sub(c,f,err){return db.collection(c).onSnapshot(s=>f(s.docs.map(d=>({...d.data(),id:d.id})),s.metadata),err)},
+  put:(c,id,v)=>db.collection(c).doc(id).set(v),
+  del:(c,id)=>db.collection(c).doc(id).delete()};
+}
+
+// Site próprio: Supabase (tabela registros: colecao, id, dados). config.js define window.CARGAS_CONFIG.
+function supaStore(sb){
+ const COLS=['cargas','retidas','parciais','sefaz','config'],mapa={},subs={},prontos={};
+ COLS.forEach(c=>{mapa[c]=new Map();subs[c]=[]});
+ const emit=c=>{const l=[...mapa[c]].map(([id,v])=>({...v,id}));subs[c].forEach(([f])=>f(l,{fromCache:false}))};
+ const erro=(c,e)=>subs[c].forEach(([,er])=>er&&er({code:e?.code||e?.message||'erro'}));
+ async function carrega(c){
+  const m=new Map();
+  for(let de=0;;de+=1000){
+   const {data,error}=await sb.from('registros').select('id,dados').eq('colecao',c).order('id').range(de,de+999);
+   if(error){erro(c,error);return}
+   data.forEach(r=>m.set(r.id,r.dados));if(data.length<1000)break;
+  }
+  mapa[c]=m;prontos[c]=1;emit(c);
+ }
+ const recarrega=()=>COLS.forEach(c=>{if(subs[c].length)carrega(c)});
+ let jaConectou=false;
+ sb.channel('registros').on('postgres_changes',{event:'*',schema:'public',table:'registros'},p=>{
+  const r=p.new&&p.new.colecao?p.new:p.old;if(!r||!mapa[r.colecao])return;
+  if(p.eventType==='DELETE')mapa[r.colecao].delete(r.id);else mapa[r.colecao].set(r.id,p.new.dados);
+  emit(r.colecao);
+ }).subscribe(st=>{if(st==='SUBSCRIBED'){if(jaConectou)recarrega();jaConectou=true}
+  else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')aviso('Atualização ao vivo caiu. Os dados continuam salvos; recarregue a página para ver o que os outros mudaram.')});
+ addEventListener('online',recarrega);
+ const falha=e=>{const x=new Error(e.message);x.code=/row-level|permission/i.test(e.message)?'sem permissão':e.code||'erro';return x};
+ return{mode:'supa',
+  sub(c,f,err){subs[c].push([f,err]);carrega(c)},
+  async put(c,id,v){const d={...v};delete d.id;
+   const {error}=await sb.from('registros').upsert({colecao:c,id,dados:d});if(error)throw falha(error);
+   mapa[c].set(id,d);emit(c)},
+  async putMany(c,itens){
+   for(let i=0;i<itens.length;i+=200){const lote=itens.slice(i,i+200).map(([id,v])=>{const d={...v};delete d.id;return{colecao:c,id,dados:d}});
+    const {error}=await sb.from('registros').upsert(lote);if(error)throw falha(error);
+    lote.forEach(r=>mapa[c].set(r.id,r.dados))}
+   emit(c)},
+  async del(c,id){const {error}=await sb.from('registros').delete().eq('colecao',c).eq('id',id);if(error)throw falha(error);mapa[c].delete(id);emit(c)}};
+}
+async function entrarSupabase(cfg){
+ const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+ const tela=$('login'),st=$('lgSt');
+ const pronto=async sess=>{
+  const {data:ok,error}=await sb.rpc('tem_acesso');
+  if(error||!ok){await sb.auth.signOut();tela.hidden=false;st.className='awbst bad';st.textContent=error?'Não foi possível verificar o acesso ('+error.message+'). Confira se o supabase-setup.sql foi rodado.':'Este e-mail não está na lista de acesso. Peça ao administrador para incluí-lo.';return}
+  tela.hidden=true;S.email=sess.user.email;$('conta').hidden=false;$('contaEmail').textContent=S.email;
+  iniciar(supaStore(sb));
+ };
+ $('sair').onclick=async()=>{await sb.auth.signOut();location.reload()};
+ $('loginForm').onsubmit=async e=>{e.preventDefault();$('lgOk').disabled=true;st.className='awbst';st.textContent='Entrando…';
+  const {data,error}=await sb.auth.signInWithPassword({email:$('lgEmail').value.trim(),password:$('lgSenha').value});
+  $('lgOk').disabled=false;
+  if(error){st.className='awbst bad';st.textContent=/invalid/i.test(error.message)?'E-mail ou senha incorretos.':'Não foi possível entrar: '+error.message;return}
+  st.textContent='';pronto(data.session)};
+ const {data:{session}}=await sb.auth.getSession();
+ if(session)pronto(session);else tela.hidden=false;
+}
+
+const S={cargas:[],retidas:[],parciais:[],sefaz:[],equipe:[...EQUIPE0],sites:[...SITES0],parceiros:[...PARC0],loaded:{},store:null};
+let PARC='';try{PARC=localStorage.getItem(LS+'-parc')||''}catch(e){}
+const pUp=x=>String(x.parceiro||'').trim().toUpperCase(),doParc=x=>!PARC||pUp(x)===PARC;
+let pend=false;
+
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),3600)}
+function aviso(m){const a=$('aviso');a.textContent=m||'';a.hidden=!m}
+function eu(){return $('eu').value||S.email||''}
+async function grava(c,id,v){
+ try{await S.store.put(c,id,v);return true}
+ catch(e){toast(e?.code==='quota_exceeded'?'Banco cheio: exporte e apague registros antigos.':'Não foi possível salvar ('+(e?.code||'erro')+').');return false}
+}
+function logar(o,txt){const h=Array.isArray(o.hist)?o.hist.slice(-59):[];h.push({t:agora(),q:eu()||'—',o:txt});o.hist=h;return o}
+const histHtml=h=>(h||[]).slice().reverse().map(x=>'<div><b>'+esc(x.q)+'</b> · '+esc(br(x.t))+' · '+esc(x.o)+'</div>').join('')||'<div>Sem histórico ainda.</div>';
+
+/* ---------- Dados SEFAZ: índice para a data de selagem ---------- */
+let SEF={};
+function indexaSefaz(){SEF={};for(const s of S.sefaz){const k=nfKey(s.nf);if(k)(SEF[k]=SEF[k]||[]).push(s)}}
+function selagemDe(r){
+ const ch=dig(r.chave);const porCh=ch.length===44?S.sefaz.filter(s=>dig(s.chave)===ch):[];
+ if(porCh.length){const d=porCh.map(s=>s.selagem||'').filter(Boolean).sort();return{v:d[d.length-1]||'',msg:'',s:porCh[0]}}
+ const l=SEF[nfKey(r.nf)];if(!l?.length)return{v:'',msg:''};
+ const cnpj=dig(r.chave).length===44?dig(r.chave).slice(6,20):'';
+ let c=cnpj?l.filter(s=>dig(s.fornCnpj).padStart(14,'0')===cnpj):[];
+ if(!c.length)c=l;
+ const datas=[...new Set(c.map(s=>s.selagem||''))].filter(Boolean).sort();
+ const fornec=new Set(c.map(s=>dig(s.fornCnpj)));
+ return{v:datas[datas.length-1]||'',msg:fornec.size>1?'NF '+r.nf+' aparece em '+fornec.size+' fornecedores nos Dados SEFAZ: confira (com a chave preenchida o sistema escolhe o certo)':'',s:c[0]};
+}
+
+/* ---------- boot ---------- */
+function iniciar(store){
+ S.store=store;
+ $('modo').textContent=store.mode!=='local'?'Dados compartilhados: toda a equipe vê as mesmas informações.':'Modo local: os dados ficam só neste navegador.';
+ if(store.mode==='local')aviso('Modo local: o que for lançado aqui fica só neste computador e navegador. Exporte com frequência para não perder nada.');
+ const timer=setTimeout(()=>{if(!S.loaded.cargas)aviso('Os dados ainda não chegaram. Verifique a internet; a página continua tentando.')},10000);
+ const onErr=c=>e=>{aviso('Não foi possível ler '+c+' ('+(e?.code||'erro')+'). Recarregue a página mais tarde.')};
+ store.sub('cargas',(l,m)=>{S.cargas=l;if(!m?.fromCache){S.loaded.cargas=1;clearTimeout(timer);if(store.mode!=='local')aviso('')}render()},onErr('as cargas'));
+ store.sub('retidas',l=>{S.retidas=l;render()},onErr('as retidas'));
+ store.sub('parciais',l=>{S.parciais=l;render()},onErr('as parciais'));
+ store.sub('sefaz',l=>{S.sefaz=l;indexaSefaz();render()},onErr('os dados SEFAZ'));
+ store.sub('config',l=>{
+  const eq=l.find(d=>d.id==='equipe'),st=l.find(d=>d.id==='sites'),pc=l.find(d=>d.id==='parceiros');
+  if(Array.isArray(pc?.nomes))S.parceiros=pc.nomes.map(String);
+  if(Array.isArray(eq?.nomes))S.equipe=eq.nomes.map(String);
+  if(Array.isArray(st?.nomes))S.sites=st.nomes.map(String);
+  opcoes();render();
+ },onErr('a configuração'));
+}
+
+/* ---------- selects ---------- */
+function setOpts(sel,list,first){const v=sel.value;sel.innerHTML=(first!=null?'<option value="">'+esc(first)+'</option>':'')+list.map(x=>'<option>'+esc(x)+'</option>').join('');if([...sel.options].some(o=>o.value===v))sel.value=v}
+const ciasUsadas=()=>[...new Set([...S.cargas,...S.retidas,...S.parciais].map(x=>String(x.cia||'').toUpperCase()).filter(Boolean))].sort();
+function opcoes(){
+ setOpts($('eu'),S.equipe,'Escolha seu nome');
+ try{const m=localStorage.getItem(LS+'-eu');if(m&&!$('eu').value&&S.equipe.includes(m))$('eu').value=m}catch(e){}
+ setOpts($('fSite'),S.sites,'Todos');
+ setOpts($('cFunc'),S.equipe,'');setOpts($('cResp'),S.equipe,'');
+ setOpts($('cParc'),S.parceiros,'');setOpts($('rParc'),S.parceiros,'');
+ if(PARC&&!S.parceiros.includes(PARC))PARC='';
+ setOpts($('rSit'),[...SITUACOES,'Em aberto'],'Todas');setOpts($('rSitu'),SITUACOES);
+ $('dlSites').innerHTML=S.sites.map(s=>'<option value="'+esc(s)+'">').join('');
+}
+function opcoesCia(){const c=ciasUsadas();['fCia','rCia','pCia'].forEach(i=>setOpts($(i),c,'Todas'))}
+
+/* ---------- filtros ---------- */
+const naData=x=>$('fPer').value!=='dia'||x.data===$('fDia').value;
+function cargasFiltradas(){
+ const q=norm($('fBusca').value),site=$('fSite').value,cia=$('fCia').value,sit=$('fSit').value;
+ return S.cargas.filter(c=>{
+  if(!naData(c)||!doParc(c))return false;
+  if(site&&c.site!==site)return false;
+  if(cia&&String(c.cia||'').toUpperCase()!==cia)return false;
+  if(sit==='pend'&&c.baixado)return false;
+  if(sit==='baix'&&!c.baixado)return false;
+  if(sit==='rt'&&c.doca!=='RT')return false;
+  if(sit==='conf'&&!(c.conf||awbCheck(c.awb,c.cia).st!=='ok'))return false;
+  if(q&&!norm([c.awb,finalAwb(c.awb),c.status,c.site,c.anot,c.func,c.conf,c.cia,c.parceiro].join(' ')).includes(q))return false;
+  return true;
+ }).sort(ordem);
+}
+const ordem=(a,b)=>String(a.parceiro||'').localeCompare(String(b.parceiro||''))||(a.ord??1e15)-(b.ord??1e15)||String(a.data||'').localeCompare(String(b.data||''))||String(a.awb).localeCompare(String(b.awb));
+const ordemL=(a,b)=>(a.ord??1e15)-(b.ord??1e15)||String(a.awb).localeCompare(String(b.awb));
+function retFiltradas(){
+ const q=norm($('rBusca').value),rs=$('rSit').value,cia=$('rCia').value;
+ return S.retidas.filter(r=>doParc(r)&&(!cia||String(r.cia||'').toUpperCase()===cia)&&(!rs||(rs==='Em aberto'?!FECHADAS.includes(r.situacao):r.situacao===rs))&&(!q||norm([r.awb,r.md,r.nf,r.chave,r.dest,r.obs,r.obsInt,r.cia].join(' ')).includes(q))).sort(ordemL);
+}
+function parcFiltradas(){
+ const q=norm($('pBusca').value),cia=$('pCia').value;
+ return S.parciais.filter(p=>doParc(p)&&naData(p)&&(!cia||String(p.cia||'').toUpperCase()===cia)&&(!q||norm([p.awb,p.md,p.nf,p.dest,p.atual,p.anot,p.cia].join(' ')).includes(q))).sort(ordemL);
+}
+function sefFiltrados(){
+ const q=norm($('sBusca').value);
+ return S.sefaz.filter(s=>!q||norm([s.nf,s.fornNome,s.fornCnpj,s.destNome,s.destIe,s.selo].join(' ')).includes(q)).sort((a,b)=>String(b.selagem||'').localeCompare(String(a.selagem||'')));
+}
+
+/* ---------- render ---------- */
+const td=(v,cls)=>'<td'+(cls?' class="'+cls+'"':'')+'>'+esc(v??'')+'</td>';
+const tdP=p=>'<td>'+(p?'<span class="pill">'+esc(p)+'</span>':'')+'</td>';
+function render(){
+ const tb=$('tCargas').tBodies[0];
+ if(tb.contains(document.activeElement)){pend=true;return}
+ pend=false;opcoesCia();
+ $('parcBar').innerHTML='<b>Parceiro</b>'+['',...S.parceiros].map(p=>'<button type="button" data-parc="'+esc(p)+'" aria-pressed="'+(p===PARC)+'">'+esc(p||'Todos')+'<small>'+S.cargas.filter(c=>naData(c)&&(!p||pUp(c)===p)).length+'</small></button>').join('');
+ const cs=S.cargas.filter(c=>naData(c)&&doParc(c));
+ const retAb=S.retidas.filter(r=>doParc(r)&&!FECHADAS.includes(r.situacao));
+ const st=[['Cargas novas',cs.length],['Volumes',fmt(cs.reduce((s,c)=>s+(c.vols||0),0))],['Não baixadas',cs.filter(c=>!c.baixado).length,1],['Retidas em aberto',retAb.length,1],['Parciais',S.parciais.filter(p=>doParc(p)&&naData(p)).length,1]];
+ $('stats').innerHTML=st.map(([l,v,h])=>'<div'+(h?' class="hot"':'')+'><b>'+esc(v)+'</b><span>'+esc(l)+'</span></div>').join('');
+
+ const opt=(arr,v)=>arr.map(o=>'<option'+(o===(v||'')?' selected':'')+' value="'+esc(o)+'">'+esc(o||'—')+'</option>').join('');
+ const lst=cargasFiltradas();
+ tb.innerHTML=lst.length?lst.map(c=>{
+  const ck=awbCheck(c.awb,c.cia),flag=ck.st!=='ok'||c.conf;
+  return '<tr data-id="'+esc(c.id)+'"'+(c.baixado?' class="done"':'')+'>'+tdP(c.parceiro)+td(c.cia)+
+  '<td><select data-f="loja" aria-label="Loja">'+opt(['','X','-'],c.loja)+'</select></td>'+
+  '<td><select data-f="doca" aria-label="Doca">'+opt(['','X','RT','-'],c.doca)+'</select></td>'+
+  '<td class="awb"><button type="button" data-open="'+esc(c.id)+'">'+esc(c.awb)+'</button>'+(flag?' <span class="flag" title="'+esc(c.conf||ck.msg)+'">!</span>':'')+'</td>'+
+  td(fmt(c.vols),'n')+td(kg(c.peso),'n')+td(c.site)+td(c.status)+td(c.anot)+td(br(c.data),'t')+td(finalAwb(c.awb),'t')+
+  '<td><input type="checkbox" class="chk" data-f="baixado" aria-label="Baixada"'+(c.baixado?' checked':'')+'></td><td>'+linkR(c.awb,c.cia)+'</td></tr>'}).join('')
+  :'<tr><td colspan="14" class="empty">'+(S.loaded.cargas||S.store?.mode==='local'?'Nenhuma carga com esses filtros. Bipe um AWB acima para lançar.':'Carregando…')+'</td></tr>';
+
+ const rl=retFiltradas();
+ $('tRet').tBodies[0].innerHTML=rl.length?rl.map(r=>{
+  const sg=selagemDe(r),ck=r.chave?chaveCheck(r.chave,r.nf):null;
+  return '<tr'+(FECHADAS.includes(r.situacao)?' class="done"':'')+'>'+tdP(r.parceiro)+td(r.cia)+td(r.loja)+td(r.doca)+
+  '<td class="awb"><button type="button" data-ret="'+esc(r.id)+'">'+esc(r.awb||'(sem AWB)')+'</button></td>'+td(r.md,'t')+td(r.nf,'t')+td(r.dest)+
+  '<td>'+(r.obs?esc(r.obs):'')+(r.situacao&&norm(r.situacao)!==norm(r.obs)&&r.situacao!=='Retida'?' <span class="pill">'+esc(r.situacao)+'</span>':'')+'</td>'+
+  '<td class="t">'+(sg.v?esc(br(sg.v)):'<span class="note">não achada</span>')+(sg.msg?' <span class="flag" title="'+esc(sg.msg)+'">!</span>':'')+'</td>'+
+  '<td>'+(ck?(ck.st==='ok'?'<span class="ok" title="'+esc(ck.msg)+'">✓</span>':'<span class="flag" title="'+esc(ck.msg)+'">!</span>'):'<span class="note">falta</span>')+'</td>'+td(r.obsInt)+'<td>'+linkR(r.awb,r.cia)+'</td></tr>'}).join('')
+  :'<tr><td colspan="13" class="empty">Nenhuma retida com esses filtros.</td></tr>';
+
+ const pl=parcFiltradas();
+ $('tParc').tBodies[0].innerHTML=pl.length?pl.map(p=>'<tr>'+tdP(p.parceiro)+td(p.cia)+td(p.loja)+td(p.doca)+'<td class="awb"><button type="button" data-g="parciais" data-id="'+esc(p.id)+'">'+esc(p.awb||'(sem AWB)')+'</button></td>'+td(p.md,'t')+td(p.nf,'t')+td(p.dest)+td(p.atual)+td(p.anot)+td(br(p.data),'t')+'<td>'+linkR(p.awb,p.cia)+'</td></tr>').join('')
+  :'<tr><td colspan="12" class="empty">Nenhuma parcial com esses filtros.</td></tr>';
+
+ const sl=sefFiltrados();
+ const retPorNf={};for(const r of S.retidas){const k=nfKey(r.nf);if(k)(retPorNf[k]=retPorNf[k]||[]).push(r)}
+ $('tSef').tBodies[0].innerHTML=sl.length?sl.slice(0,600).map(s=>{const rr=retPorNf[nfKey(s.nf)]||[];
+  return '<tr><td class="awb"><button type="button" data-g="sefaz" data-id="'+esc(s.id)+'">'+esc(s.nf)+'</button></td>'+td(s.fornNome)+td(s.fornCnpj,'t')+td(s.destNome)+td(s.destIe,'t')+td(br(s.emissao),'t')+td(s.tipo)+td(br(s.apres),'t')+td(br(s.selagem),'t')+td(br(s.suframa),'t')+td(s.selo,'t')+
+  '<td>'+rr.map(r=>'<button type="button" class="pill" style="min-height:0;border:0" data-ret="'+esc(r.id)+'">'+esc(r.awb)+'</button>').join(' ')+'</td></tr>'}).join('')+(sl.length>600?'<tr><td colspan="12" class="note">Mostrando 600 de '+sl.length+'. Use a busca.</td></tr>':'')
+  :'<tr><td colspan="12" class="empty">Nenhum dado SEFAZ. Importe a aba DADOS SEFAZ ou cole o relatório.</td></tr>';
+
+ if(location.hash==='#impressao')folha();
+ lotesSefaz();
+ $('eqLista').innerHTML=S.equipe.map(n=>'<span>'+esc(n)+'<button type="button" data-rmeq="'+esc(n)+'" aria-label="Remover '+esc(n)+'">×</button></span>').join('');
+ $('pcLista').innerHTML=S.parceiros.map(n=>'<span>'+esc(n)+'<button type="button" data-rmpc="'+esc(n)+'" aria-label="Remover '+esc(n)+'">×</button></span>').join('');
+ $('stLista').innerHTML=S.sites.map(n=>'<span>'+esc(n)+'<button type="button" data-rmst="'+esc(n)+'" aria-label="Remover '+esc(n)+'">×</button></span>').join('');
+}
+
+/* ---------- consulta em lote na SEFAZ-AM (captcha: copiar e colar) ---------- */
+const SEFAZ_URL='https://online.sefaz.am.gov.br/NfSelada/ConsultaNFLote.asp';
+let lotesFeitos=new Set();
+function lotesSefaz(){
+ const so=$('sefSo').checked;
+ const rs=S.retidas.filter(r=>doParc(r)&&(!so||(!FECHADAS.includes(r.situacao)&&!selagemDe(r).v)));
+ const ok=[...new Set(rs.map(r=>dig(r.chave)).filter(c=>c.length===44&&chaveCheck(c).st!=='bad'))];
+ const sem=rs.filter(r=>dig(r.chave).length!==44).length;
+ const L=[];for(let i=0;i<ok.length;i+=10)L.push(ok.slice(i,i+10));
+ $('sefResumo').textContent=ok.length?'· '+ok.length+' chave(s) em '+L.length+' lote(s)'+(sem?' · '+sem+' retida(s) sem chave':''):(sem?'· '+sem+' retida(s) sem chave para consultar':'· nada pendente');
+ $('sefLotes').innerHTML=L.map((l,i)=>{const k=l.join('\n');return'<a href="'+SEFAZ_URL+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" data-copy-lote="'+esc(k)+'" class="'+(lotesFeitos.has(k)?'feito':'')+'">Lote '+(i+1)+' · '+l.length+' chave'+(l.length>1?'s':'')+' ↗</a>'}).join('')||'<span class="note">Nenhuma chave para consultar com esse filtro.</span>';
+}
+$('sefSo').addEventListener('change',lotesSefaz);
+let sefT;$('sefCola').addEventListener('input',()=>{clearTimeout(sefT);sefT=setTimeout(colaSefaz,300)});
+async function colaSefaz(){
+ const rows=parse($('sefCola').value);if(!rows.length){$('sefSt').textContent='';return}
+ let tipo=null,cols=null;const itens=[];
+ for(const l of rows){if(!l.some(x=>x))continue;const cab=l.map(hn);
+  if(tipoCab(cab)==='s'){tipo='s';let n=0;cols=cab.map(h=>{if(h==='nome'){n++;return n===1?'fornNome':'destNome'}return MAP.s[h]||null});continue}
+  if(!tipo)continue;const o={};cols.forEach((c,i)=>{if(c&&l[i])o[c]=String(l[i]).trim()});
+  if(!o.nf&&!o.chave)continue;if(o.nf)o.nf=nfKey(o.nf)||o.nf;
+  if(!o.nf&&o.chave&&dig(o.chave).length===44)o.nf=String(+dig(o.chave).slice(25,34));
+  if(!o.fornCnpj&&dig(o.chave).length===44)o.fornCnpj=dig(o.chave).slice(6,20);
+  for(const f of['emissao','apres','suframa'])if(o[f])o[f]=dataIso(o[f])||o[f];if(o.selagem)o.selagem=dtIso(o.selagem)||o.selagem;
+  itens.push(o)}
+ if(!tipo){$('sefSt').className='awbst warn';$('sefSt').textContent='Não reconheci o resultado: copie junto a linha de cabeçalho da tabela (com NOTA FISCAL ou Nr Selo).';return}
+ const antes=S.retidas.filter(r=>selagemDe(r).v).length;let nv=0,at=0;
+ for(const o of itens){const id=sefId(o),old=S.sefaz.find(x=>x.id===id);
+  if(old&&Object.keys(o).every(k=>String(old[k]??'')===String(o[k]??'')))continue;
+  const v=logar({...(old||{}),...o},old?'Atualizado pela consulta SEFAZ':'Consulta SEFAZ em lote');delete v.id;if(!old)v.ord=Date.now();
+  if(await grava('sefaz',id,v))old?at++:nv++}
+ indexaSefaz();render();
+ const depois=S.retidas.filter(r=>selagemDe(r).v).length;
+ $('sefSt').className='awbst ok';$('sefSt').textContent=itens.length+' nota(s) lidas · '+nv+' nova(s) nos Dados SEFAZ, '+at+' atualizada(s) · '+(depois-antes)+' retida(s) ganharam data de selagem.';
+ $('sefCola').value='';
+}
+
+/* ---------- folha de impressão (como as abas AREA DE IMPRESSÃO) ---------- */
+const NOMEG={LATAM:'LATAM',AZUL:'AZUL CARGO',GOL:'GOLLOG, BRASPRESS E OUTRAS','':'TODAS AS COMPANHIAS'};
+function dadosFolha(){
+ const g=$('iCia').value,daCia=x=>!g||grupoCia(x.cia)===g;
+ const c=S.cargas.filter(x=>doParc(x)&&naData(x)&&daCia(x)&&(!$('iPend').checked||!x.baixado)).sort(ordem);
+ const r=S.retidas.filter(x=>doParc(x)&&daCia(x)&&(!$('iAbertas').checked||!FECHADAS.includes(x.situacao))).sort((a,b)=>String(a.parceiro||'').localeCompare(String(b.parceiro||''))||ordemL(a,b));
+ const p=S.parciais.filter(x=>doParc(x)&&naData(x)&&daCia(x)).sort((a,b)=>String(a.parceiro||'').localeCompare(String(b.parceiro||''))||ordemL(a,b));
+ return{titulo:NOMEG[g]+(PARC?' · '+PARC:''),c,r,p};
+}
+const F_C=[['PARCEIRO',x=>x.parceiro],['CIA',x=>x.cia],['LOJA',x=>x.loja],['DOCA',x=>x.doca],['AWB',x=>x.awb],['VLS',x=>fmt(x.vols)],['PESO (KG)',x=>kg(x.peso)],['SITE',x=>x.site],['STATUS',x=>x.status]];
+const F_R=[['PARCEIRO',x=>x.parceiro],['CIA',x=>x.cia],['LOJA',x=>x.loja],['DOCA',x=>x.doca],['AWB',x=>x.awb],['MD',x=>x.md],['NF',x=>x.nf],['DESTINATÁRIO',x=>x.dest],['OBSERVAÇÕES',x=>x.obs||(x.situacao!=='Retida'?x.situacao:'')]];
+const F_P=[['PARCEIRO',x=>x.parceiro],['CIA',x=>x.cia],['LOJA',x=>x.loja],['DOCA',x=>x.doca],['AWB',x=>x.awb],['MD',x=>x.md],['NF',x=>x.nf],['DESTINATÁRIO',x=>x.dest],['ATUALIZAÇÃO',x=>x.atual]];
+function folha(){
+ const d=dadosFolha();
+ const tab=(t,cols,l)=>'<h3>'+esc(t)+' <span class="note">('+l.length+')</span></h3>'+(l.length?'<table><thead><tr>'+cols.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+l.map(x=>'<tr>'+cols.map(c=>'<td>'+esc(c[1](x)??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p class="vazio">Nada nesta seção.</p>');
+ $('folha').innerHTML='<h2>'+esc(d.titulo)+'</h2><p class="vazio">Impresso em '+esc(br(agora()))+(eu()?' por '+esc(eu()):'')+'</p>'+tab('CARGAS NOVAS',F_C,d.c)+tab('RETIDAS SEFAZ',F_R,d.r)+tab('DESEMBARQUE PARCIAL / SEM DESEMBARQUE',F_P,d.p);
+}
+['iCia','iPend','iAbertas'].forEach(i=>$(i).addEventListener('change',folha));
+$('iPrint').onclick=()=>{folha();try{window.print()}catch(e){toast('A impressão não abriu aqui: use "Baixar Excel para imprimir"')}};
+
+/* ---------- abas ---------- */
+const VIEWS=['cargas','retidas','parciais','sefaz','impressao','dados','equipe'];
+function rota(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cargas';VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));if(v==='impressao')folha()}
+addEventListener('hashchange',rota);
+
+/* ---------- edição inline ---------- */
+const tbC=$('tCargas').tBodies[0];
+tbC.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!tbC.contains(document.activeElement))render()},0));
+tbC.addEventListener('change',async e=>{
+ const el=e.target,f=el.dataset.f,tr=el.closest('tr');if(!f||!tr)return;
+ const c=S.cargas.find(x=>x.id===tr.dataset.id);if(!c)return;
+ const novo=el.type==='checkbox'?el.checked:el.value;
+ const o=logar({...c},(f==='baixado'?'Baixada':f==='loja'?'Loja':'Doca')+': '+(c[f]===true?'sim':c[f]||'vazio')+' → '+(novo===true?'sim':novo===false?'não':novo||'vazio'));
+ o[f]=novo;delete o.id;
+ if(await grava('cargas',c.id,o)&&f==='doca'&&novo==='RT')await retidaAuto(o);
+});
+async function retidaAuto(c){
+ if(S.retidas.some(r=>r.awb===c.awb&&!FECHADAS.includes(r.situacao)))return;
+ const r=logar({awb:c.awb,md:'',nf:'',dest:c.status||'',situacao:'Retida',obs:'',obsInt:'Criada ao marcar Doca = RT',loja:c.loja||'',doca:'RT',data:hoje(),parceiro:c.parceiro||'',cia:c.cia||''},'Criada automaticamente (Doca = RT)');
+ if(await grava('retidas',safeId('r_'+c.awb+'_'+Date.now()),r))toast('AWB '+c.awb+' entrou nas Retidas SEFAZ. Complete MD e NF lá.');
+}
+
+/* ---------- leitor ---------- */
+$('scanAwb').addEventListener('input',e=>{const k=awbCheck(e.target.value);$('scanSt').className='awbst '+k.st;$('scanSt').textContent=k.msg})
+$('scanForm').addEventListener('submit',e=>{
+ e.preventDefault();const a=limpaAwb($('scanAwb').value);if(!a)return;
+ const ex=S.cargas.filter(c=>c.awb===a).sort((x,y)=>String(y.data).localeCompare(String(x.data)))[0];
+ abrirCarga(ex||{awb:a,data:$('fPer').value==='dia'?$('fDia').value:hoje(),parceiro:PARC||S.parceiros[0]||'',cia:ciaDe(a)?.n||'',resp:eu(),func:eu()});
+ $('scanAwb').value='';$('scanSt').textContent='';
+});
+
+/* ---------- diálogo carga ---------- */
+let atual=null,delArm=false;
+function abrirCarga(c){
+ atual=c;delArm=false;$('cDel').textContent='Excluir';$('cDel').hidden=!c.id;
+ $('dTit').textContent=c.id?'AWB '+c.awb:'Nova carga';
+ const set=(i,v)=>$(i).value=v??'';
+ set('cAwb',c.awb);set('cData',c.data);set('cSite',c.site);set('cVols',c.vols);set('cPeso',c.peso!=null?String(c.peso).replace('.',','):'');
+ set('cLoja',c.loja);set('cDoca',c.doca);set('cFunc',c.func);set('cResp',c.resp);set('cParc',c.parceiro);set('cCia',c.cia);set('cStatus',c.status);set('cAnot',c.anot);set('cConf',c.conf);
+ $('cBaix').checked=!!c.baixado;chkAwb();$('cHist').innerHTML=histHtml(c.hist);
+ $('dlg').showModal();
+}
+function chkAwb(){const k=awbCheck($('cAwb').value,$('cCia').value);$('cAwbSt').className='awbst '+k.st;$('cAwbSt').textContent=k.msg;
+ const c=ciaDe($('cAwb').value),t=$('cTrack'),r=k.st==='ok'?rastreio($('cAwb').value,$('cCia').value):null;
+ if(c&&!$('cCia').value)$('cCia').value=c.n;
+ if(!r){t.textContent='';return}
+ t.innerHTML=r.direto?'<a href="'+esc(r.u)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Rastrear na '+esc(r.s)+' (doméstico) ↗</a> · não achou? <a href="'+esc(rastreio($('cAwb').value,$('cCia').value,1).u)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">tentar como internacional ↗</a>'
+  :'<a href="'+esc(r.u)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" data-copy="'+esc(awbFmt($('cAwb').value))+'">Abrir o site da '+esc(r.s)+' ↗</a> · o AWB '+esc(awbFmt($('cAwb').value))+' é copiado ao clicar; cole no campo de rastreio de lá.'}
+$('cAwb').addEventListener('input',chkAwb);$('cCia').addEventListener('input',chkAwb);
+$('cCanc').onclick=()=>$('dlg').close();
+$('cDel').onclick=async()=>{if(!delArm){delArm=true;$('cDel').textContent='Confirmar exclusão';return}try{await S.store.del('cargas',atual.id);toast('Carga excluída');$('dlg').close()}catch(e){toast('Não foi possível excluir')}};
+$('fCarga').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const v={awb:limpaAwb($('cAwb').value),data:$('cData').value,site:$('cSite').value.trim().toUpperCase(),vols:num($('cVols').value),peso:num($('cPeso').value),
+  loja:$('cLoja').value,doca:$('cDoca').value,func:$('cFunc').value,resp:$('cResp').value,parceiro:$('cParc').value,cia:$('cCia').value.trim().toUpperCase(),
+  status:$('cStatus').value.trim(),anot:$('cAnot').value.trim(),conf:$('cConf').value.trim(),baixado:$('cBaix').checked};
+ if(!v.cia)v.cia=ciaDe(v.awb)?.n||'';
+ if(!v.awb)return;
+ const old=atual.id?S.cargas.find(c=>c.id===atual.id):null;
+ const id=old?old.id:safeId((v.data||'s')+'_'+v.awb);
+ if(!old&&S.cargas.some(c=>c.id===id)){toast('Esse AWB já está lançado com essa data de pré-alerta');return}
+ const lab={parceiro:'Parceiro',cia:'Cia',loja:'Loja',doca:'Doca',awb:'AWB',vols:'Vls',peso:'Peso (kg)',site:'Site',status:'Status',anot:'Anotações ADM',data:'Pré-alerta',func:'Funcionário',resp:'Responsável',conf:'Conferência',baixado:'Baixada'};
+ const vv=x=>x===true?'sim':x===false?'não':x??'vazio';
+ const mud=old?Object.keys(lab).filter(k=>(old[k]??'')!==(v[k]??'')).map(k=>lab[k]+': '+vv(old[k])+' → '+vv(v[k])):['Lançada'];
+ if(old&&!mud.length){$('dlg').close();return}
+ const o=logar({...(old||{}),...v},mud.join('; '));delete o.id;
+ if(!old)o.ord=Date.now();
+ if(await grava('cargas',id,o)){$('dlg').close();toast('Salvo');if(v.doca==='RT'&&old?.doca!=='RT')await retidaAuto(o)}
+});
+
+/* ---------- diálogo retida ---------- */
+let rAtual=null,rDelArm=false;
+function abrirRet(r){
+ rAtual=r;rDelArm=false;$('rDel').textContent='Excluir';$('rDel').hidden=!r.id;
+ $('rTit').textContent=r.id?'Retida · AWB '+(r.awb||''):'Nova retida SEFAZ';
+ const set=(i,v)=>$(i).value=v??'';
+ set('rAwb',r.awb);set('rCia2',r.cia);set('rChave',r.chave);set('rMd',r.md);set('rNf',r.nf);set('rData',r.data);set('rSitu',r.situacao||'Retida');set('rLoja',r.loja);set('rDoca',r.doca);set('rParc',r.parceiro);set('rDest',r.dest);set('rObs',r.obs);set('rObsInt',r.obsInt);
+ $('rHist').innerHTML=histHtml(r.hist);chkChave();$('dlgR').showModal();
+}
+function chkChave(){const k=chaveCheck($('rChave').value,$('rNf').value);$('rChaveSt').className='awbst '+k.st;$('rChaveSt').textContent=k.msg;
+ const sg=selagemDe({nf:$('rNf').value,chave:$('rChave').value});$('rSel').value=sg.v?br(sg.v):'não achada nos Dados SEFAZ'}
+['rChave','rNf'].forEach(i=>$(i).addEventListener('input',chkChave));
+$('rObs').addEventListener('change',()=>{const s=situDe($('rObs').value);if(s)$('rSitu').value=s});
+$('novaRet').onclick=()=>abrirRet({data:hoje(),situacao:'Retida',parceiro:PARC||S.parceiros[0]||''});
+$('rCanc').onclick=()=>$('dlgR').close();
+$('rDel').onclick=async()=>{if(!rDelArm){rDelArm=true;$('rDel').textContent='Confirmar exclusão';return}try{await S.store.del('retidas',rAtual.id);toast('Retida excluída');$('dlgR').close()}catch(e){toast('Não foi possível excluir')}};
+$('fRet').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const v={awb:limpaAwb($('rAwb').value),cia:$('rCia2').value.trim().toUpperCase(),md:$('rMd').value.trim(),nf:$('rNf').value.trim(),data:$('rData').value,situacao:$('rSitu').value,loja:$('rLoja').value,doca:$('rDoca').value,parceiro:$('rParc').value,dest:$('rDest').value.trim(),obs:$('rObs').value.trim(),obsInt:$('rObsInt').value.trim(),chave:dig($('rChave').value)};
+ if(!v.cia)v.cia=ciaDe(v.awb)?.n||'';
+ if(!v.awb&&!v.nf)return;
+ const old=rAtual.id?S.retidas.find(r=>r.id===rAtual.id):null;
+ const lab={parceiro:'Parceiro',cia:'Cia',loja:'Loja',doca:'Doca',awb:'AWB',md:'MD',nf:'NF',dest:'Destinatário',obs:'Observações',chave:'Chave',obsInt:'Obs internas',situacao:'Situação',data:'Desde'};
+ const mud=old?Object.keys(lab).filter(k=>(old[k]??'')!==(v[k]??'')).map(k=>lab[k]+': '+(old[k]||'vazio')+' → '+(v[k]||'vazio')):['Lançada'];
+ if(old&&!mud.length){$('dlgR').close();return}
+ const o=logar({...(old||{}),...v},mud.join('; '));delete o.id;if(!old)o.ord=Date.now();
+ if(await grava('retidas',old?old.id:safeId('r_'+v.awb+'_'+(v.nf||Date.now())),o)){$('dlgR').close();toast('Salvo')}
+});
+
+/* ---------- diálogo genérico: parciais e dados SEFAZ ---------- */
+const SCH={
+ parciais:{tit:'Desembarque parcial',campos:[['parceiro','Parceiro','parc'],['cia','Cia','cia'],['loja','Loja','lj'],['doca','Doca','lj'],['awb','AWB'],['md','MD'],['nf','NF'],['data','Data pré-alerta','date'],['dest','Destinatário','w'],['atual','Atualização','w'],['anot','Anotações ADM','w']],
+  id:v=>safeId('p_'+v.awb+'_'+(v.nf||v.md||Date.now()))},
+ sefaz:{tit:'Dados SEFAZ',campos:[['nf','Nota fiscal'],['tipo','Tipo'],['fornCnpj','Fornecedor (CNPJ)'],['fornNome','Fornecedor (nome)','w'],['destIe','Destinatário (inscrição)'],['destNome','Destinatário (nome)','w'],['emissao','Emissão','date'],['apres','Apresentação','date'],['selagem','Data selagem','dt'],['suframa','Envio Suframa','date'],['selo','Nr selo']],
+  id:v=>sefId(v)}
+};
+const sefId=v=>safeId('s_'+dig(v.fornCnpj)+'_'+nfKey(v.nf)+'_'+(dig(v.selo)||dig(v.selagem)||dig(v.emissao)));
+let gAt=null,gCol='',gDelArm=false;
+function abrirG(col,x){
+ gCol=col;gAt=x;gDelArm=false;$('gDel').textContent='Excluir';$('gDel').hidden=!x.id;
+ const sc=SCH[col];$('gTit').textContent=sc.tit+(x.id&&x.awb?' · AWB '+x.awb:x.id&&x.nf?' · NF '+x.nf:'');
+ $('gCampos').innerHTML=sc.campos.map(([k,l,t])=>{const v=x[k]??'';const cls=t==='w'?' class="w"':'';
+  if(t==='parc')return'<label>'+l+'<select data-k="'+k+'"><option value=""></option>'+S.parceiros.map(p=>'<option'+(p===v?' selected':'')+'>'+esc(p)+'</option>').join('')+'</select></label>';
+  if(t==='lj')return'<label>'+l+'<select data-k="'+k+'">'+['','X','RT','-'].map(o=>'<option'+(o===v?' selected':'')+' value="'+o+'">'+(o||'')+'</option>').join('')+'</select></label>';
+  if(t==='date')return'<label>'+l+'<input type="date" data-k="'+k+'" value="'+esc(String(v).slice(0,10))+'"></label>';
+  if(t==='dt')return'<label>'+l+'<input type="datetime-local" step="1" data-k="'+k+'" value="'+esc(String(v).replace(' ','T'))+'"></label>';
+  return'<label'+cls+'>'+l+'<input data-k="'+k+'"'+(t==='cia'?' list="dlCias"':'')+' value="'+esc(v)+'"></label>'}).join('');
+ $('gSt').textContent='';$('gHist').innerHTML=histHtml(x.hist);$('dlgG').showModal();
+}
+$('novaParc').onclick=()=>abrirG('parciais',{parceiro:PARC||S.parceiros[0]||''});
+$('novoSef').onclick=()=>abrirG('sefaz',{tipo:'Saída'});
+$('gCanc').onclick=()=>$('dlgG').close();
+$('gDel').onclick=async()=>{if(!gDelArm){gDelArm=true;$('gDel').textContent='Confirmar exclusão';return}try{await S.store.del(gCol,gAt.id);toast('Excluído');$('dlgG').close()}catch(e){toast('Não foi possível excluir')}};
+$('fG').addEventListener('submit',async e=>{
+ e.preventDefault();const v={};
+ for(const el of $('gCampos').querySelectorAll('[data-k]')){let x=el.value.trim();if(el.type==='datetime-local')x=x.replace('T',' ');v[el.dataset.k]=x}
+ if(v.awb!=null){v.awb=limpaAwb(v.awb);if(!v.cia)v.cia=ciaDe(v.awb)?.n||'';v.cia=(v.cia||'').toUpperCase()}
+ if(gCol==='parciais'&&!v.awb&&!v.nf){$('gSt').textContent='Preencha AWB ou NF';return}
+ if(gCol==='sefaz'&&!v.nf){$('gSt').textContent='Preencha a nota fiscal';return}
+ const old=gAt.id?S[gCol].find(x=>x.id===gAt.id):null;
+ const lab=Object.fromEntries(SCH[gCol].campos.map(c=>[c[0],c[1]]));
+ const mud=old?Object.keys(lab).filter(k=>(old[k]??'')!==(v[k]??'')).map(k=>lab[k]+': '+(old[k]||'vazio')+' → '+(v[k]||'vazio')):['Lançado'];
+ if(old&&!mud.length){$('dlgG').close();return}
+ const o=logar({...(old||{}),...v},mud.join('; '));delete o.id;if(!old)o.ord=Date.now();
+ if(await grava(gCol,old?old.id:SCH[gCol].id(v),o)){$('dlgG').close();toast('Salvo')}
+});
+
+document.addEventListener('click',async e=>{
+ const lt=e.target.closest('[data-copy-lote]');if(lt){const k=lt.dataset.copyLote;lotesFeitos.add(k);lt.classList.add('feito');try{await navigator.clipboard.writeText(k);toast(k.split('\n').length+' chave(s) copiadas: cole no campo Chave NF-e da SEFAZ')}catch(x){toast('Não consegui copiar: selecione as chaves no detalhe das retidas')}return}
+ const cp=e.target.closest('[data-copy]');if(cp){try{await navigator.clipboard.writeText(cp.dataset.copy);toast('AWB '+cp.dataset.copy+' copiado: cole no site da companhia')}catch(x){toast('Copie o AWB '+cp.dataset.copy)}return}
+ const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.open){const c=S.cargas.find(x=>x.id===t.dataset.open);if(c)abrirCarga(c)}
+ if(t.dataset.ret){const r=S.retidas.find(x=>x.id===t.dataset.ret);if(r)abrirRet(r)}
+ if(t.dataset.g){const x=S[t.dataset.g].find(y=>y.id===t.dataset.id);if(x)abrirG(t.dataset.g,x)}
+ if(t.dataset.rmeq)await salvaLista('equipe',S.equipe.filter(n=>n!==t.dataset.rmeq));
+ if(t.dataset.rmst)await salvaLista('sites',S.sites.filter(n=>n!==t.dataset.rmst));
+ if(t.dataset.rmpc)await salvaLista('parceiros',S.parceiros.filter(n=>n!==t.dataset.rmpc));
+});
+
+/* ---------- equipe, sites, parceiros ---------- */
+async function salvaLista(qual,lista){
+ if(S.store.mode==='db'&&!S.loaded.cargas){toast('Aguarde os dados carregarem');return}
+ if(await grava('config',qual,{nomes:lista})){S[qual]=lista;opcoes();render()}
+}
+$('eqForm').addEventListener('submit',e=>{e.preventDefault();const n=$('eqNome').value.trim();if(!n||S.equipe.includes(n))return;salvaLista('equipe',[...S.equipe,n]);$('eqNome').value=''});
+$('stForm').addEventListener('submit',e=>{e.preventDefault();const n=$('stNome').value.trim().toUpperCase();if(!n||S.sites.includes(n))return;salvaLista('sites',[...S.sites,n]);$('stNome').value=''});
+$('pcForm').addEventListener('submit',e=>{e.preventDefault();const n=$('pcNome').value.trim().toUpperCase();if(!n||S.parceiros.includes(n))return;salvaLista('parceiros',[...S.parceiros,n]);$('pcNome').value=''});
+$('parcBar').addEventListener('click',e=>{const b=e.target.closest('[data-parc]');if(!b)return;PARC=b.dataset.parc;try{localStorage.setItem(LS+'-parc',PARC)}catch(x){}render()});
+$('eu').addEventListener('change',()=>{try{localStorage.setItem(LS+'-eu',eu())}catch(e){}});
+
+/* ---------- exportar: mesmas abas e colunas da LISTAGEM DSB ---------- */
+// tipos: s texto, d data, dt data e hora, n inteiro, n2 decimal
+const EXP={
+ c:{aba:'GERAL NOVAS',cols:[['PARCEIRO','s',x=>x.parceiro],['CIA','s',x=>x.cia],['LOJA','s',x=>x.loja],['DOCA','s',x=>x.doca],['AWB','s',x=>x.awb],['VLS','n',x=>x.vols],['PESO (KG)','n2',x=>x.peso],['SITE','s',x=>x.site],['STATUS','s',x=>x.status],['ANOTAÇÕES ADM','s',x=>x.anot],['DATA PRÉ ALERTA','d',x=>x.data],['FINAL DO AWB','s',x=>finalAwb(x.awb)],['BAIXADA','s',x=>x.baixado?'Sim':''],['FUNCIONÁRIO','s',x=>x.func],['RESPONSÁVEL','s',x=>x.resp],['CONFERÊNCIA','s',x=>x.conf]],
+  itens:()=>S.cargas.filter(x=>doParc(x)&&naData(x)).sort(ordem)},
+ r:{aba:'RETIDAS',cols:[['PARCEIRO','s',x=>x.parceiro],['CIA','s',x=>x.cia],['LOJA','s',x=>x.loja],['DOCA','s',x=>x.doca],['AWB','s',x=>x.awb],['MD','s',x=>x.md],['NF','s',x=>x.nf],['Destinatário','s',x=>x.dest],['OBSERVAÇÕES','s',x=>x.obs],['DATA SELAGEM','dt',x=>selagemDe(x).v],['CHAVE NOTA FISCAL','s',x=>x.chave],['OBS INTERNAS','s',x=>x.obsInt],['SITUAÇÃO','s',x=>x.situacao],['DESDE','d',x=>x.data]],
+  itens:()=>S.retidas.filter(doParc).sort((a,b)=>String(a.parceiro||'').localeCompare(String(b.parceiro||''))||ordemL(a,b))},
+ p:{aba:'PARCIAIS',cols:[['Parceiro','s',x=>x.parceiro],['CIA','s',x=>x.cia],['LOJA','s',x=>x.loja],['DOCA','s',x=>x.doca],['AWB','s',x=>x.awb],['MD','s',x=>x.md],['NF','s',x=>x.nf],['Destinatário','s',x=>x.dest],['ATUALIZAÇÃO','s',x=>x.atual],['ANOTAÇÕES ADM','s',x=>x.anot],['DATA PRÉ ALERTA','d',x=>x.data]],
+  itens:()=>S.parciais.filter(x=>doParc(x)&&naData(x)).sort(ordemL)},
+ s:{aba:'DADOS SEFAZ',cols:[['Fornecedor','s',x=>x.fornCnpj],['Nome','s',x=>x.fornNome],['Destinatário','s',x=>x.destIe],['Nome','s',x=>x.destNome],['NOTA FISCAL','s',x=>x.nf],['Emissão','d',x=>x.emissao],['Tipo','s',x=>x.tipo],['Apresentação','d',x=>x.apres],['Data Selagem','dt',x=>x.selagem],['Envio Suframa','d',x=>x.suframa],['Nr Selo','s',x=>x.selo]],
+  itens:()=>S.sefaz.slice().sort((a,b)=>String(a.selagem||'').localeCompare(String(b.selagem||'')))}
+};
+function valorTexto(t,v){if(v==null||v==='')return'';if(t==='d'||t==='dt')return br(v);if(t==='n2')return kg(v);return String(v)}
+function csv(rows){return rows.map(r=>r.map(v=>{v=v==null?'':String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\r\n')}
+const suf=()=>PARC?'-'+PARC.toLowerCase():'';
+// planilha simples: cabeçalho + linhas
+function abaTabela(k){const e=EXP[k],it=e.itens();return{nome:e.aba,filtro:true,linhas:[e.cols.map(c=>({v:c[0],t:'h'})),...it.map(x=>e.cols.map(([,t,f])=>({v:f(x),t})))]}}
+// folha de impressão: três seções, igual às abas AREA DE IMPRESSÃO
+function abaFolha(g,nome){
+ const ant=$('iCia').value;$('iCia').value=g;const d=dadosFolha();$('iCia').value=ant;
+ const L=[[{v:NOMEG[g]+(PARC?' · '+PARC:''),t:'tit'}]];
+ const sec=(t,cols,l)=>{L.push([]);L.push([{v:t,t:'tit'}]);L.push(cols.map(c=>({v:c[0],t:'h'})));for(const x of l)L.push(cols.map(c=>({v:c[1](x)??'',t:'s'})));if(!l.length)L.push([{v:'(nada)',t:'s'}])};
+ sec('CARGAS NOVAS',F_C,d.c);sec('RETIDAS SEFAZ',F_R,d.r);sec('DESEMBARQUE PARCIAL / SEM DESEMBARQUE',F_P,d.p);
+ return{nome,linhas:L,impressao:true};
+}
+function exportar(){
+ const q=$('exQual').value;
+ if(q==='tudo')return{nome:'listagem-dsb'+suf()+'-'+hoje(),abas:[abaTabela('c'),abaTabela('r'),abaTabela('p'),abaTabela('s'),abaFolha('LATAM','AREA DE IMPRESSÃO LATAM'),abaFolha('AZUL','AREA DE IMPRESSÃO AZUL'),abaFolha('GOL','AREA DE IMPRESSÃO BRAS E GOL')]};
+ return{nome:EXP[q].aba.toLowerCase().replace(/\s+/g,'-')+suf()+'-'+hoje(),abas:[abaTabela(q)]};
+}
+
+/* ---------- gerador de .xlsx sem biblioteca externa ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zip(files){
+ const enc=new TextEncoder(),parts=[],cent=[];let off=0;
+ for(const[name,txt]of files){
+  const nb=enc.encode(name),db=enc.encode(txt),crc=crc32(db);
+  const h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);
+  parts.push(new Uint8Array(h.buffer),nb,db);
+  const c=new DataView(new ArrayBuffer(46));
+  c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,db.length,true);c.setUint32(24,db.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+  cent.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+db.length;
+ }
+ const cs=cent.reduce((s,a)=>s+a.length,0),e=new DataView(new ArrayBuffer(22));
+ e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cent,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+const colL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s};
+const serial=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d))?)?/.exec(d||'');return m?(Date.UTC(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0))-Date.UTC(1899,11,30))/864e5:null};
+// estilos: 0 padrão, 1 cabeçalho, 2 data, 3 texto, 4 inteiro, 5 decimal, 6 título, 7 data e hora
+function xlsxBook(abas){
+ const ST={h:1,d:2,s:3,n:4,n2:5,tit:6,dt:7};
+ const sheets=abas.map((a,si)=>{
+  const ncol=Math.max(1,...a.linhas.map(l=>l.length));
+  const larg=Array.from({length:ncol},(_,j)=>Math.min(60,Math.max(5,...a.linhas.map(l=>{const c=l[j];if(!c||c.t==='tit')return 0;return String(c.t==='d'||c.t==='dt'?valorTexto(c.t,c.v):c.v??'').length+2}))));
+  let rows='';
+  a.linhas.forEach((l,k)=>{
+   rows+='<row r="'+(k+1)+'"'+(l[0]?.t==='tit'?' ht="22" customHeight="1"':'')+'>';
+   l.forEach((c,j)=>{if(!c)return;const ref=colL(j)+(k+1);let{v,t}=c;
+    if(v==null||v===''){rows+='<c r="'+ref+'" s="'+(ST[t]??3)+'"/>';return}
+    if(t==='d'||t==='dt'){const n=serial(v);if(n!=null){rows+='<c r="'+ref+'" s="'+(t==='dt'&&n%1?7:2)+'"><v>'+n+'</v></c>';return}t='s'}
+    if((t==='n'||t==='n2')&&isFinite(+v)){rows+='<c r="'+ref+'" s="'+ST[t]+'"><v>'+(+v)+'</v></c>';return}
+    rows+='<c r="'+ref+'" s="'+(ST[t]??3)+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>'});
+   rows+='</row>'});
+  const ult=colL(ncol-1)+a.linhas.length;
+  const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
+   (a.impressao?'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>':'')+
+   '<sheetViews><sheetView workbookViewId="0"'+(si===0?' tabSelected="1"':'')+'>'+(a.filtro?'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>':'')+'</sheetView></sheetViews><cols>'+
+   larg.map((w,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows+'</sheetData>'+
+   (a.filtro&&a.linhas.length>0?'<autoFilter ref="A1:'+ult+'"/>':'')+
+   '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'+
+   (a.impressao?'<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>':'<pageSetup paperSize="9" orientation="landscape"/>')+'</worksheet>';
+  return{nome:a.nome.slice(0,31).replace(/[\[\]:*?\/\\]/g,' '),xml,filtro:a.filtro?'$A$1:$'+colL(ncol-1)+'$'+a.linhas.length:''};
+ });
+ const B='<border><left style="thin"><color rgb="FF9AA8B8"/></left><right style="thin"><color rgb="FF9AA8B8"/></right><top style="thin"><color rgb="FF9AA8B8"/></top><bottom style="thin"><color rgb="FF9AA8B8"/></bottom><diagonal/></border>';
+ const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy hh:mm:ss"/><numFmt numFmtId="166" formatCode="0.###"/></numFmts>'+
+  '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>'+
+  '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9EEF9"/></patternFill></fill></fills>'+
+  '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'+B+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+  '<cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ const files=[
+  ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+  ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+  ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>'<sheet name="'+xe(s.nome)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets><definedNames>'+sheets.map((s,i)=>s.filtro?'<definedName name="_xlnm._FilterDatabase" localSheetId="'+i+'" hidden="1">\''+xe(s.nome)+'\'!'+s.filtro+'</definedName>':'').join('')+'</definedNames></workbook>'],
+  ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+  ...sheets.map((s,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',s.xml]),['xl/styles.xml',styles]];
+ return zip(files);
+}
+async function salvar(nome,blob){
+ if(window.claude?.use){
+  const dl=await window.claude.use('downloads').catch(()=>null);
+  if(!dl){toast('Download indisponível aqui: use Copiar');return}
+  try{await dl.save({filename:nome,data:blob});toast('Arquivo salvo')}catch(e){toast(e?.code==='declined'?'Download cancelado':'Download indisponível aqui: use Copiar')}
+ }else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;document.body.append(a);a.click();a.remove()}
+}
+$('exBaixar').onclick=()=>{const x=exportar();salvar(x.nome+'.xlsx',xlsxBook(x.abas))};
+$('iXlsx').onclick=()=>{const g=$('iCia').value;salvar('impressao-'+(g||'todas').toLowerCase()+suf()+'-'+hoje()+'.xlsx',xlsxBook([abaFolha(g,'IMPRESSÃO '+(g||'TODAS'))]))};
+const primeiraTabela=()=>{const q=$('exQual').value;return abaTabela(q==='tudo'?'c':q)};
+$('exCsv').onclick=()=>{const a=primeiraTabela();salvar(a.nome.toLowerCase().replace(/\s+/g,'-')+suf()+'.csv',new Blob(['\ufeff'+csv(a.linhas.map(l=>l.map(c=>c.t==='h'?c.v:valorTexto(c.t,c.v))))],{type:'text/csv'}))};
+$('exCopiar').onclick=async()=>{
+ const a=primeiraTabela(),L=a.linhas.map(l=>l.map(c=>c.t==='h'?c.v:valorTexto(c.t,c.v)));
+ const tsv=L.map(r=>r.join('\t')).join('\r\n');
+ const html='<table>'+L.map((r,i)=>'<tr>'+r.map(v=>i?'<td style="mso-number-format:\'\\@\'">'+esc(v)+'</td>':'<th>'+esc(v)+'</th>').join('')+'</tr>').join('')+'</table>';
+ try{await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([tsv],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);toast('Copiado: cole no Excel')}
+ catch(e){try{await navigator.clipboard.writeText(tsv);toast('Copiado (texto simples)')}catch(x){toast('Não foi possível copiar aqui')}}
+};
+
+/* ---------- importar ---------- */
+function parse(txt){
+ txt=txt.replace(/^\ufeff/,'');const lines=txt.split(/\r?\n/);if(!lines.some(l=>l.trim()))return[];
+ const cnt=c=>lines.slice(0,30).reduce((n,l)=>n+l.split(c).length-1,0),sep=cnt('\t')?'\t':(cnt(';')>=cnt(',')?';':',');
+ return lines.map(line=>{const r=[];let cur='',q=false;
+  for(let i=0;i<line.length;i++){const ch=line[i];
+   if(q){if(ch==='"'&&line[i+1]==='"'){cur+='"';i++}else if(ch==='"')q=false;else cur+=ch}
+   else if(ch==='"')q=true;else if(ch===sep){r.push(cur);cur=''}else cur+=ch}
+  r.push(cur);return r.map(s=>s.trim())});
+}
+// leitor de .xlsx (todas as abas) sem biblioteca externa, rápido mesmo com milhares de linhas vazias formatadas
+async function lerXlsx(buf){
+ const u=new Uint8Array(buf),dv=new DataView(buf);let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');
+ const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const ent={};
+ for(let i=0;i<n;i++){const met=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);ent[new TextDecoder().decode(u.subarray(p+46,p+46+nl))]={met,cs,off};p+=46+nl+xl+cl}
+ const get=async name=>{const f=ent[name];if(!f)return null;const o=f.off,st=o+30+dv.getUint16(o+26,true)+dv.getUint16(o+28,true),raw=u.subarray(st,st+f.cs);
+  if(f.met===0)return new TextDecoder().decode(raw);
+  return await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()};
+ const X=t=>new DOMParser().parseFromString(t,'application/xml');
+ const ux=s=>s.replace(/&(lt|gt|quot|apos|amp|#x?[0-9a-f]+);/gi,(m,c)=>c==='lt'?'<':c==='gt'?'>':c==='quot'?'"':c==='apos'?"'":c==='amp'?'&':String.fromCodePoint(c[1].toLowerCase()==='x'?parseInt(c.slice(2),16):+c.slice(1)));
+ const rels=X(await get('xl/_rels/workbook.xml.rels')||'<r/>'),wb=X(await get('xl/workbook.xml')||'<w/>');
+ const alvos=[...wb.getElementsByTagName('sheet')].map(sh=>{const rid=sh.getAttribute('r:id');let alvo='';for(const r of rels.getElementsByTagName('Relationship'))if(r.getAttribute('Id')===rid){const t=r.getAttribute('Target');alvo=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'')}return{nome:sh.getAttribute('name')||'',alvo}}).filter(x=>x.alvo);
+ if(!alvos.length)alvos.push({nome:'',alvo:'xl/worksheets/sheet1.xml'});
+ const ss=[];const sst=await get('xl/sharedStrings.xml');if(sst)for(const si of X(sst).getElementsByTagName('si'))ss.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
+ const dts=new Set();const sty=await get('xl/styles.xml');
+ if(sty){const d=X(sty),fm={};for(const f of d.getElementsByTagName('numFmt'))fm[f.getAttribute('numFmtId')]=f.getAttribute('formatCode');
+  const cx=d.getElementsByTagName('cellXfs')[0];if(cx)[...cx.getElementsByTagName('xf')].forEach((x,i)=>{const id=+x.getAttribute('numFmtId');if((id>=14&&id<=22)||(id>=45&&id<=47)||(fm[id]&&/[dy]/i.test(fm[id].replace(/\[[^\]]*\]|"[^"]*"/g,''))))dts.add(i)})}
+ const abas=[];
+ for(const{nome,alvo}of alvos){const txt=await get(alvo);if(!txt)continue;const out=[];
+  const reRow=/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g,reC=/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;let m;
+  while(m=reRow.exec(txt)){const corpo=m[1];if(!corpo||(!corpo.includes('<v')&&!corpo.includes('<is')))continue;
+   const rn=+(/\br="(\d+)"/.exec(m[0])||[])[1]||out.length+1;const r=[];let c;reC.lastIndex=0;
+   while(c=reC.exec(corpo)){const at=c[1],ins=c[2]||'';if(!ins)continue;
+    const ref=(/\br="([A-Z]+)\d+"/.exec(at)||[])[1]||'';let j=0;for(const ch of ref)j=j*26+ch.charCodeAt(0)-64;j--;if(j<0||j>60)continue;
+    const t=(/\bt="(\w+)"/.exec(at)||[])[1],s=+((/\bs="(\d+)"/.exec(at)||[])[1]||0),v=(/<v>([\s\S]*?)<\/v>/.exec(ins)||[])[1];
+    let val='';
+    if(t==='s')val=ss[+v]??'';else if(t==='inlineStr')val=ux((ins.match(/<t[^>]*>([\s\S]*?)<\/t>/g)||[]).map(x=>x.replace(/<[^>]+>/g,'')).join(''));
+    else if(t==='b')val=v==='1'?'sim':'';else if(t==='e')val='';
+    else if(v!=null){val=ux(v);if(t!=='str'&&dts.has(s)&&isFinite(+v)){const ms=Math.round(+v*864e5),d=new Date(Date.UTC(1899,11,30)+ms);val=d.toISOString().slice(0,ms%864e5?19:10).replace('T',' ')}
+     else if(t!=='str'&&isFinite(+v)&&(/e\+?\d+$/i.test(v)||Math.abs(+v)>=1e10))val=String(BigInt(Math.round(+v)))}
+    r[j]=String(val).trim()}
+   out[rn-1]=Array.from(r,x=>x??'')}
+  abas.push({nome,rows:Array.from(out,x=>x||[])})}
+ return abas;
+}
+const hn=h=>norm(h).replace(/[:*.]+$/,'').replace(/\s+/g,' ').trim();
+// mapa de cabeçalhos da planilha por tipo de aba
+const MAP={
+ c:{parceiro:'parceiro',parceiros:'parceiro',agente:'parceiro',cia:'cia',companhia:'cia',loja:'loja',doca:'doca',awb:'awb',vls:'vols',vols:'vols',volumes:'vols',peso:'peso','peso (kg)':'peso',site:'site',status:'status','status / cliente':'status','anotacoes adm':'anot',anotacoes:'anot','data pre alerta':'data','pre alerta':'data','pre-alerta':'data',data:'data',baixada:'baixado',baixado:'baixado','site riscado':'baixado',funcionario:'func',responsavel:'resp',conferencia:'conf'},
+ r:{parceiro:'parceiro',cia:'cia',loja:'loja',doca:'doca',awb:'awb',md:'md',nf:'nf','nota fiscal':'nf',destinatario:'dest',observacoes:'obs',observacao:'obs','chave nota fiscal':'chave','chave nf-e':'chave','chave de acesso':'chave',chave:'chave','obs internas':'obsInt',situacao:'situacao',desde:'data'},
+ p:{parceiro:'parceiro',cia:'cia',loja:'loja',doca:'doca',awb:'awb',md:'md',nf:'nf',destinatario:'dest',atualizacao:'atual','anotacoes adm':'anot','data pre alerta':'data'},
+ s:{fornecedor:'fornCnpj',destinatario:'destIe','nota fiscal':'nf',emissao:'emissao',tipo:'tipo',apresentacao:'apres','data selagem':'selagem','envio suframa':'suframa','nr selo':'selo',chave:'chave','chave nf-e':'chave','chave de acesso':'chave','chave nfe':'chave'}
+};
+const NOMET={c:'Geral novas',r:'Retidas',p:'Parciais',s:'Dados SEFAZ'};
+function tipoCab(cab){
+ if(cab.includes('nr selo')||(cab.includes('nota fiscal')&&cab.includes('fornecedor')))return's';
+ if(!cab.includes('awb'))return null;
+ if(cab.includes('atualizacao'))return'p';
+ if(cab.some(h=>['md','nf','chave nota fiscal','destinatario','obs internas'].includes(h)))return'r';
+ if(cab.filter(h=>MAP.c[h]).length>=3)return'c';
+ return null;
+}
+function parcEm(t){const T=' '+norm(t).toUpperCase().replace(/[^A-Z0-9]+/g,' ')+' ';return S.parceiros.find(p=>T.includes(' '+norm(p).toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()+' '))||''}
+function motivoAwb(raw,tipo,o){
+ const v=String(raw||'').trim();
+ if(!v)return tipo==='c'?'sem AWB':(o.nf?'':'sem AWB e sem NF');
+ if(/^\d[.,]\d+e\+?\d+$/i.test(v))return'AWB estragado pelo Excel ('+v+'): os últimos dígitos se perderam, corrija na origem';
+ if(/^#+$/.test(v))return'AWB ilegível ('+v+')';
+ if(!/\d/.test(v))return'AWB sem número ('+v+')';
+ return'';
+}
+const abaPulada=n=>/impress|planilha\s*\d|\(\d+\)|copia|c[oó]pia/i.test(n);
+let imAbas=null,imLinhas=null;
+async function lerArq(f){
+ $('imRes').hidden=false;$('imPrev').textContent='Lendo '+f.name+'…';$('imSum').innerHTML='';$('imTabs').innerHTML='';
+ if(/\.xlsx$/i.test(f.name)){try{const t0=Date.now();imAbas=await lerXlsx(await f.arrayBuffer());$('imTxt').value='';conferir();console.log('xlsx lido em',Date.now()-t0,'ms')}catch(e){imAbas=null;$('imPrev').textContent='Não consegui ler esse Excel. Salve como .xlsx de novo ou copie e cole as linhas.'}}
+ else{imAbas=null;$('imTxt').value=await f.text();conferir()}
+}
+$('imArq').addEventListener('change',e=>{const f=e.target.files[0];if(f)lerArq(f)});
+let imT;$('imTxt').addEventListener('input',()=>{imAbas=null;clearTimeout(imT);imT=setTimeout(conferir,250)});
+['imIgn','imImpr'].forEach(i=>$(i).addEventListener('change',()=>conferir()));
+$('imLimpa').onclick=()=>{$('imTxt').value='';$('imArq').value='';imAbas=null;imLinhas=null;$('imRes').hidden=true;$('imOk').disabled=true;$('imOk').textContent='Importar'};
+const COLV={c:[['parceiro','Parceiro'],['cia','Cia'],['awb','AWB'],['vols','Vls'],['peso','Peso (kg)'],['site','Site'],['status','Status'],['data','Pré-alerta']],
+ r:[['parceiro','Parceiro'],['cia','Cia'],['awb','AWB'],['md','MD'],['nf','NF'],['dest','Destinatário'],['obs','Observações'],['situacao','Situação']],
+ p:[['parceiro','Parceiro'],['cia','Cia'],['awb','AWB'],['md','MD'],['nf','NF'],['dest','Destinatário'],['atual','Atualização']],
+ s:[['nf','NF'],['fornNome','Fornecedor'],['destNome','Destinatário'],['emissao','Emissão'],['selagem','Data selagem'],['selo','Nr selo']]};
+const COLL={c:'cargas',r:'retidas',p:'parciais',s:'sefaz'};
+function conferir(){
+ imLinhas=null;$('imOk').disabled=true;$('imOk').textContent='Importar';
+ const blocos=imAbas||[{nome:'colado',rows:parse($('imTxt').value)}];
+ if(!blocos.some(b=>b.rows.some(l=>l&&l.some(x=>String(x||'').trim())))){$('imRes').hidden=true;return}
+ $('imRes').hidden=false;
+ const res=[],vistos=new Map(),pul=[],semTipo=[],fontes={};let semData=0;
+ for(const bl of blocos){
+  if(imAbas&&abaPulada(bl.nome)&&!$('imImpr').checked){if(bl.rows.length)pul.push(bl.nome);continue}
+  const pAba=parcEm(bl.nome);let tipo=null,cols=null,pSec=pAba,achou=false;
+  for(let k=0;k<bl.rows.length;k++){
+   const l=bl.rows[k]||[];const cheias=l.filter(x=>String(x||'').trim());if(!cheias.length)continue;
+   const cab=l.map(hn),tc=tipoCab(cab);
+   if(tc){tipo=tc;achou=true;const mp=MAP[tc];let nomes=0;
+    cols=cab.map((h,i)=>{if(tc==='s'&&h==='nome'){nomes++;return nomes===1?'fornNome':'destNome'}return mp[h]||(h===''&&i===0&&tc!=='s'?'parceiro':null)});
+    continue}
+   if(!tipo){continue}
+   const o={};cols.forEach((c,i)=>{if(c&&l[i]!=null&&String(l[i]).trim()!=='')o[c]=String(l[i]).trim()});
+   if(!o.awb&&!o.nf&&cheias.length<=3){const q=parcEm(cheias.join(' '));if(q)pSec=q;continue}
+   const it={tipo,aba:bl.nome,lin:k+1,o,st:'',mot:''};res.push(it);
+   if(tipo==='s'){
+    if(!o.nf){it.st='ign';it.mot='sem número de nota';continue}
+    o.nf=nfKey(o.nf)||o.nf;for(const f of['emissao','apres','suframa'])if(o[f])o[f]=dataIso(o[f])||o[f];if(o.selagem)o.selagem=dtIso(o.selagem)||o.selagem;
+    it.id=sefId(o);
+   }else{
+    const m=motivoAwb(o.awb,tipo,o);if(m){it.st='ign';it.mot=m;continue}
+    o.awb=limpaAwb(o.awb||'');
+    if(o.data){const d=dataIso(o.data);if(!d)semData++;o.data=d}
+    let pc='';
+    if(o.parceiro){pc=parcEm(o.parceiro)||o.parceiro.toUpperCase();fontes.coluna=(fontes.coluna||0)+1}
+    else if(pSec){pc=pSec;fontes[pSec===pAba?'nome da aba':'título acima']=(fontes[pSec===pAba?'nome da aba':'título acima']||0)+1}
+    else if(PARC){pc=PARC;fontes['guia selecionada']=(fontes['guia selecionada']||0)+1}
+    else fontes['sem parceiro']=(fontes['sem parceiro']||0)+1;
+    if(pc)o.parceiro=pc;else delete o.parceiro;
+    if(pc&&!S.parceiros.includes(pc))it.aviso='parceiro "'+pc+'" não cadastrado (aba Equipe)';
+    if(o.cia)o.cia=o.cia.toUpperCase();else if(ciaDe(o.awb))o.cia=ciaDe(o.awb).n;
+    for(const f of['md','nf'])if(o[f]&&/^\d[.,]\d+e\+?\d+$/i.test(o[f]))it.aviso=(it.aviso?it.aviso+'; ':'')+f.toUpperCase()+' estragado pelo Excel';
+    if(tipo==='c'){o.vols=num(o.vols);o.peso=num(o.peso);if('baixado'in o)o.baixado=/^(sim|s|x|true|verdadeiro|1)$/i.test(o.baixado);if(o.site)o.site=o.site.toUpperCase();
+     it.id=safeId((o.data||'s')+'_'+o.awb)}
+    if(tipo==='r'){if(o.chave){o.chave=dig(o.chave);const k=chaveCheck(o.chave,o.nf);if(k.st!=='ok')it.aviso=(it.aviso?it.aviso+'; ':'')+k.msg}
+     if(o.situacao){o.situacao=SITUACOES.find(x=>norm(x)===norm(o.situacao))||situDe(o.situacao)||'Retida'}else o.situacao=situDe(o.obs)||'Retida';
+     it.id=safeId('r_'+o.awb+'_'+(o.nf||'')+'_'+(o.md||''))}
+    if(tipo==='p')it.id=safeId('p_'+o.awb+'_'+(o.nf||'')+'_'+(o.md||''));
+    if(o.awb&&tipo!=='s'){const ck=awbCheck(o.awb,o.cia);if(ck.st!=='ok')it.aviso=(it.aviso?it.aviso+'; ':'')+ck.msg}
+   }
+   const kk=tipo+'|'+it.id;
+   if(vistos.has(kk)){const ant=vistos.get(kk);ant.st='ign';ant.mot='repetida em '+it.aba+' linha '+it.lin+' (ficou a última)'}
+   vistos.set(kk,it);
+  }
+  if(!achou&&bl.rows.some(l=>l&&l.some(x=>String(x||'').trim())))semTipo.push(bl.nome);
+ }
+ const usados=new Set();
+ for(const it of res){if(it.st)continue;
+  const old=achaOld(it,usados);if(old){usados.add(old.id);it.id=old.id}
+  if(!old){it.st='nova';continue}
+  const muda=Object.keys(it.o).filter(k=>k!=='cia'&&String(old[k]??'')!==String(it.o[k]??'')&&!(it.o[k]===''||it.o[k]==null||(it.o[k]===false&&!old[k])));
+  if(muda.length){it.st='atu';it.mot='muda: '+muda.map(k=>LBL[k]||k).join(', ')+(it.outraData&&it.outraData!==it.o.data?' (já estava no sistema com data '+br(it.outraData)+')':'')}else{it.st='ign';it.mot='já está igual no sistema'}
+ }
+ imLinhas=res.filter(it=>it.st==='nova'||it.st==='atu');
+ const tipos=[...new Set(res.map(x=>x.tipo))];
+ const porP={};imLinhas.filter(x=>x.tipo!=='s').forEach(x=>{const k=x.o.parceiro||'sem parceiro';porP[k]=(porP[k]||0)+1});
+ $('imSum').innerHTML=tipos.map(t=>{const l=res.filter(x=>x.tipo===t),c=s=>l.filter(x=>x.st===s).length;return'<span class="pill">'+NOMET[t]+': <span class="pill nv">'+c('nova')+' novas</span> <span class="pill at">'+c('atu')+' atualizar</span> <span class="pill ig">'+c('ign')+' fora</span></span>'}).join('')+
+  Object.entries(porP).map(([k,v])=>'<span class="pill'+(k==='sem parceiro'?' ig':'')+'">'+esc(k)+': '+v+'</span>').join('');
+ const avisos=imLinhas.filter(x=>x.aviso).length;
+ $('imPrev').textContent=[Object.keys(fontes).length?'Parceiro identificado por: '+Object.entries(fontes).map(([k,v])=>k+' ('+v+')').join(', ')+'.':'',
+  pul.length?'Abas não lidas (impressão e cópias, os dados já estão nas outras): '+pul.join(', ')+'.':'',
+  semTipo.length?'Abas sem cabeçalho reconhecido: '+semTipo.join(', ')+'.':'',
+  avisos?avisos+' linha(s) entram com alerta.':'',semData?semData+' linha(s) com data ilegível.':'',!tipos.length?'Não reconheci nenhuma tabela: copie junto a linha de cabeçalho (com AWB, ou NOTA FISCAL para dados SEFAZ).':''].filter(Boolean).join(' ');
+ const lab={nova:'Nova',atu:'Atualiza',ign:'Fora'},varias=blocos.length>1;
+ $('imTabs').innerHTML=tipos.map(t=>{const cols=COLV[t],l=res.filter(x=>x.tipo===t&&($('imIgn').checked||x.st!=='ign'));
+  return'<h3>'+NOMET[t]+'</h3><div class="scroll imt"><table><thead><tr><th>'+(varias?'Aba · linha':'Linha')+'</th><th>Situação</th>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+
+  (l.slice(0,300).map(it=>'<tr'+(it.st==='ign'?' class="ign"':'')+'><td>'+(varias?esc(it.aba)+' · ':'')+it.lin+'</td><td>'+lab[it.st]+(it.aviso?' <span class="flag">!</span> <span class="note">'+esc(it.aviso)+'</span>':'')+(it.mot?' <span class="note">'+esc(it.mot)+'</span>':'')+'</td>'+cols.map(([k])=>'<td>'+(k==='parceiro'?'<b>'+esc(it.o[k]||'—')+'</b>':esc(['data','emissao','selagem'].includes(k)?br(it.o[k]):k==='peso'?kg(it.o[k]):k==='vols'?fmt(it.o[k]):it.o[k]??''))+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="'+(cols.length+2)+'" class="empty">Nada novo nesta parte.</td></tr>')+'</tbody></table></div>'}).join('');
+ $('imOk').disabled=!imLinhas.length;$('imOk').textContent=imLinhas.length?'Importar '+imLinhas.length+' linha(s)':'Importar';
+}
+// acha o registro que já existe no sistema, mesmo quando o id foi gerado de outro jeito
+const LBL={parceiro:'parceiro',cia:'cia',loja:'loja',doca:'doca',vols:'vls',peso:'peso',site:'site',status:'status',anot:'anotações',data:'data',md:'MD',nf:'NF',dest:'destinatário',obs:'observações',chave:'chave',obsInt:'obs internas',situacao:'situação',atual:'atualização',baixado:'baixada'};
+function achaOld(it,usados){
+ const L=S[COLL[it.tipo]],o=it.o,livre=x=>!usados.has(x.id);
+ let x=L.find(y=>y.id===it.id&&livre(y));if(x)return x;
+ if(it.tipo==='r'||it.tipo==='p'){
+  const c=L.filter(y=>livre(y)&&y.awb===o.awb&&nfKey(y.nf)===nfKey(o.nf));
+  return c.find(y=>String(y.md||'')===String(o.md||''))||c.find(y=>!y.md)||(c.length===1&&!o.md?c[0]:null);
+ }
+ if(it.tipo==='c'){const c=L.filter(y=>livre(y)&&y.awb===o.awb);if(c.length===1){it.outraData=c[0].data;return c[0]}}
+ return null;
+}
+function dataIso(s){s=String(s||'').trim();let m;if(m=s.match(/^(\d{4})-(\d\d)-(\d\d)/))return m[1]+'-'+m[2]+'-'+m[3];if(m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/))return(m[3].length===2?'20'+m[3]:m[3])+'-'+pad(m[2])+'-'+pad(m[1]);return''}
+function dtIso(s){s=String(s||'').trim();const d=dataIso(s);if(!d)return'';const t=s.match(/(\d{1,2}):(\d\d)(?::(\d\d))?/);return t?d+' '+pad(t[1])+':'+t[2]+':'+(t[3]||'00'):d}
+$('imOk').onclick=async()=>{
+ if(!imLinhas?.length)return;$('imOk').disabled=true;let n=0;const t0=Date.now();
+ for(const[i,it]of imLinhas.entries()){const col=COLL[it.tipo],old=S[col].find(x=>x.id===it.id);
+  const base=it.tipo==='r'?{situacao:'Retida'}:{};
+  const v=logar({...base,...(old||{}),...it.o},old?'Atualizada por importação':'Importada');delete v.id;
+  if(old?.ord==null&&v.ord==null)v.ord=t0+i;
+  if(await grava(col,it.id,v))n++;
+  if(i%25===24)$('imOk').textContent='Importando '+(i+1)+' de '+imLinhas.length+'…';
+ }
+ render();toast(n+' linha(s) importadas');$('imLimpa').click();
+};
+
+/* ---------- filtros ---------- */
+['fBusca','rBusca','pBusca','sBusca'].forEach(i=>$(i).addEventListener('input',render));
+['fSite','fCia','fSit','fPer','fDia','rSit','rCia','pCia'].forEach(i=>$(i).addEventListener('change',render));
+
+/* ---------- backup completo ---------- */
+const COLS_BK=['cargas','retidas','parciais','sefaz','config'];
+$('bkBaixar').onclick=()=>{
+ const cfg=[{id:'equipe',nomes:S.equipe},{id:'sites',nomes:S.sites},{id:'parceiros',nomes:S.parceiros}];
+ const d={sistema:'controle-cargas',versao:1,gerado:agora(),colecoes:{cargas:S.cargas,retidas:S.retidas,parciais:S.parciais,sefaz:S.sefaz,config:cfg}};
+ salvar('backup-controle-cargas-'+hoje()+'.json',new Blob([JSON.stringify(d)],{type:'application/json'}));
+};
+$('bkArq').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;const st=$('bkSt');
+ let d;try{d=JSON.parse(await f.text())}catch(x){st.className='awbst bad';st.textContent='Arquivo inválido: não é um backup .json deste sistema.';return}
+ if(d?.sistema!=='controle-cargas'||!d.colecoes){st.className='awbst bad';st.textContent='Este arquivo não é um backup do Controle de cargas.';return}
+ const tot=COLS_BK.reduce((n,c)=>n+(d.colecoes[c]||[]).length,0);
+ if(!confirm('Restaurar '+tot+' registros? Os que tiverem o mesmo código serão substituídos pelos do backup.'))return;
+ st.className='awbst';let feitos=0;
+ for(const c of COLS_BK){const l=(d.colecoes[c]||[]).filter(x=>x&&x.id).map(x=>{const v={...x};const id=String(v.id);delete v.id;return[id,v]});if(!l.length)continue;
+  st.textContent='Restaurando '+c+'…';
+  try{if(S.store.putMany)await S.store.putMany(c,l);else for(const [id,v] of l)await S.store.put(c,id,v);feitos+=l.length}
+  catch(x){st.className='awbst bad';st.textContent='Parou em '+c+' ('+(x.code||x.message)+'). '+feitos+' registros já restaurados; pode tentar de novo.';return}}
+ st.className='awbst ok';st.textContent=feitos+' registros restaurados.';
+});
+
+/* ---------- partida ---------- */
+$('fDia').value=hoje();
+opcoes();rota();render();
+const CFG=window.CARGAS_CONFIG||{};
+if(window.claude?.use){
+ window.claude.use('db').then(db=>iniciar(db?dbStore(db):localStore())).catch(()=>iniciar(localStore()));
+}else if(CFG.supabaseUrl&&!/COLE/.test(CFG.supabaseUrl+CFG.supabaseAnonKey)){
+ if(window.supabase?.createClient)entrarSupabase(CFG);
+ else{$('modo').textContent='Erro';aviso('Não carregou o arquivo supabase.js. Confira se ele foi enviado junto com o index.html.')}
+}else{iniciar(localStore());if(location.protocol.startsWith('http'))aviso('Site sem banco configurado: preencha o config.js com os dados do Supabase. Por enquanto os dados ficam só neste navegador.')}
+
+addEventListener('claude:export',e=>e.detail.setRows('#tCargas',cargasFiltradas().map(c=>({Parceiro:c.parceiro||'',Cia:c.cia||'',Loja:c.loja||'',Doca:c.doca||'',AWB:c.awb,Vls:fmt(c.vols),'Peso (kg)':kg(c.peso),Site:c.site||'',Status:c.status||'','Anotações ADM':c.anot||'','Pré-alerta':br(c.data)}))));
+}
+</script>
+</body>
+</html>
